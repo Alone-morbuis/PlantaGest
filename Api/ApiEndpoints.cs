@@ -53,7 +53,7 @@ public static class ApiEndpoints
             try { return Results.Ok(depenseService.Ajouter(depense)); }
             catch (Exception ex) { return Results.BadRequest(new { message = ex.Message }); }
         });
-        app.MapPost("/api/recoltes", (Recolte recolte) =>
+        app.MapPost("/api/recoltes", (Recolte recolte) =>s
         {
             try { return Results.Ok(recolteService.Ajouter(recolte)); }
             catch (Exception ex) { return Results.BadRequest(new { message = ex.Message }); }
