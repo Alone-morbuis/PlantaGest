@@ -49,7 +49,7 @@ public sealed class MainController
                 case 1: Profil(); break;
                 case 2: Bailleurs(); break;
                 case 3: Parcelles(); break;
-                case 4: Cultures(); break;
+                case 4: Gerer(() => new CultureController(_view, _cultures).Executer()); break;
                 case 5: Depenses(); break;
                 case 6: Recoltes(); break;
                 case 7: Rendements(); break;
@@ -178,44 +178,6 @@ public sealed class MainController
                 var statutFiltre = saisieStatut.Equals("Louee", StringComparison.OrdinalIgnoreCase)
                     ? StatutParcelle.Louee : StatutParcelle.Propre;
                 foreach (var p in _parcelles.Filtrer(statutFiltre)) _view.Ligne($"#{p.Id} {p.Nom} - {p.SuperficieHa} ha");
-                break;
-        }
-    });
-
-    private void Cultures() => Gerer(() =>
-    {
-        _view.Titre("Cultures");
-        _view.Ligne("1. Ajouter  2. Lister  3. Prêtes à récolter  4. Rechercher  5. Modifier  6. Supprimer");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                _cultures.Ajouter(new Culture
-                {
-                    ParcelleId = _view.LireEntier("Id parcelle : "), Nom = _view.LireTexte("Nom : "),
-                    SuperficieOccupeeHa = _view.LireDouble("Surface occupée ha : "),
-                    DateSemis = _view.LireDate("Date de semis : "), CycleJours = _view.LireEntier("Cycle en jours : ")
-                });
-                break;
-            case 2:
-                foreach (var c in _cultures.ObtenirToutes()) _view.Ligne($"#{c.Id} {c.Nom} - {c.Statut} - récolte prévue {c.DateRecoltePrevue:d}");
-                break;
-            case 3:
-                foreach (var c in _cultures.PretesARecolter()) _view.Ligne($"#{c.Id} {c.Nom} - prévue {c.DateRecoltePrevue:d}");
-                break;
-            case 4:
-                foreach (var c in _cultures.Rechercher(_view.LireTexte("Nom ou partie du nom : "))) _view.Ligne($"#{c.Id} {c.Nom} - parcelle {c.ParcelleId}");
-                break;
-            case 5:
-                var idModifier = _view.LireEntier("Id culture : ");
-                var culture = _cultures.Obtenir(idModifier);
-                culture.Nom = _view.LireTexte($"Nom ({culture.Nom}) : ");
-                culture.SuperficieOccupeeHa = _view.LireDouble($"Surface ({culture.SuperficieOccupeeHa}) : ");
-                culture.CycleJours = _view.LireEntier($"Cycle ({culture.CycleJours}) : ");
-                _cultures.Modifier(culture);
-                break;
-            case 6:
-                _cultures.Supprimer(_view.LireEntier("Id culture : "));
-                _view.Ligne("Culture supprimée.");
                 break;
         }
     });
