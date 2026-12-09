@@ -1,86 +1,69 @@
-using PlantaGest.Exceptions;
+using PlantaGest.Models;
 using PlantaGest.Services;
 using PlantaGest.Views;
 
 namespace PlantaGest.Controllers;
 
-public class CultureController
+/// <summary>
+/// Gère les interactions console pour les cultures.
+/// </summary>
+public sealed class CultureController
 {
-    private readonly ICultureService _service;
-    private readonly IParcelleService _parcelleService;
-    private readonly CultureView _view;
+    private readonly ConsoleView _view;
+    private readonly ICultureService _cultures;
 
-    public CultureController(ICultureService service, IParcelleService parcelleService, CultureView view)
+    public CultureController(ConsoleView view, ICultureService cultures)
     {
-        _service = service;
-        _parcelleService = parcelleService;
         _view = view;
+        _cultures = cultures;
     }
 
-    public void Demarrer()
+    public void Executer()
     {
-        int choix;
-        do
+        _view.Titre("Cultures");
+        _view.Ligne("1. Ajouter  2. Lister  3. Prêtes à récolter  4. Rechercher  5. Modifier  6. Supprimer");
+
+        switch (_view.LireEntier("Choix : "))
         {
-            choix = _view.AfficherMenu();
-            try
-            {
-                switch (choix)
+            case 1:
+                _cultures.Ajouter(new Culture
                 {
-                    case 1: Ajouter(); break;
-                    case 2: _view.AfficherListe(_service.Lister()); break;
-                    case 3: Modifier(); break;
-                    case 4: Supprimer(); break;
-                    case 5: _view.AfficherListe(_service.RechercherParNom(_view.LireMot())); break;
-                    case 6: _view.AfficherListe(_service.ListerParParcelle(_view.LireIdParcelle())); break;
-                    case 7: AfficherDateRecolte(); break;
-                    case 8: _view.AfficherPretes(_service.ListerPretes(7)); break;
-                }
-            }
-            catch (PlantaGestException ex)
-            {
-                _view.AfficherErreur(ex.Message);
-            }
+                    ParcelleId = _view.LireEntier("Id parcelle : "),
+                    Nom = _view.LireTexte("Nom : "),
+                    SuperficieOccupeeHa = _view.LireDouble("Surface occupée ha : "),
+                    DateSemis = _view.LireDate("Date de semis : "),
+                    CycleJours = _view.LireEntier("Cycle en jours : ")
+                });
+                break;
 
-            if (choix != 0) _view.Pause();
-        } while (choix != 0);
-    }
+            case 2:
+                foreach (var c in _cultures.ObtenirToutes())
+                    _view.Ligne($"#{c.Id} {c.Nom} - {c.Statut} - récolte prévue {c.DateRecoltePrevue:d}");
+                break;
 
-    private void Ajouter()
-    {
-        var saisie = _view.SaisirCulture(_parcelleService.Lister());
-        var cree = _service.Ajouter(saisie);
-        _view.AfficherSucces($"Culture ajoutée (Id {cree.Id}). Récolte prévue le {ConsoleHelper.FormaterDate(cree.DateRecoltePrevue())}.");
-    }
+            case 3:
+                foreach (var c in _cultures.PretesARecolter())
+                    _view.Ligne($"#{c.Id} {c.Nom} - prévue {c.DateRecoltePrevue:d}");
+                break;
 
-    private void Modifier()
-    {
-        _view.AfficherListe(_service.Lister());
-        int id = _view.LireId();
-        var existante = _service.ObtenirParId(id);
+            case 4:
+                foreach (var c in _cultures.Rechercher(_view.LireTexte("Nom ou partie du nom : ")))
+                    _view.Ligne($"#{c.Id} {c.Nom} - parcelle {c.ParcelleId}");
+                break;
 
-        var modifiee = _view.SaisirCulture(_parcelleService.Lister(), existante);
-        modifiee.Id = id;
-        _service.Modifier(modifiee);
-        _view.AfficherSucces("Culture modifiée.");
-    }
+            case 5:
+                var idModifier = _view.LireEntier("Id culture : ");
+                var culture = _cultures.Obtenir(idModifier);
+                culture.Nom = _view.LireTexte($"Nom ({culture.Nom}) : ");
+                culture.SuperficieOccupeeHa = _view.LireDouble($"Surface ({culture.SuperficieOccupeeHa}) : ");
+                culture.CycleJours = _view.LireEntier($"Cycle ({culture.CycleJours}) : ");
+                _cultures.Modifier(culture);
+                break;
 
-    private void Supprimer()
-    {
-        _view.AfficherListe(_service.Lister());
-        int id = _view.LireId();
-        var existante = _service.ObtenirParId(id);
-
-        if (!_view.ConfirmerSuppression(existante)) return;
-
-        _service.Supprimer(id);
-        _view.AfficherSucces("Culture supprimée.");
-    }
-
-    private void AfficherDateRecolte()
-    {
-        _view.AfficherListe(_service.Lister());
-        int id = _view.LireId();
-        _view.AfficherDateRecolte(_service.ObtenirParId(id));
+            case 6:
+                _cultures.Supprimer(_view.LireEntier("Id culture : "));
+                _view.Ligne("Culture supprimée.");
+                break;
+        }
     }
 }

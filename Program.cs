@@ -43,17 +43,9 @@ builder.Services.AddSingleton<ParcelleController>();
 builder.Services.AddSingleton<CultureController>();
 
 var app = builder.Build();
+app.Urls.Add("http://localhost:5080");
 
-// Initialisation des données fictives
-DataSeeder.Initialiser(app.Services);
-
-
-// API REST
-app.MapParcelleEndpoints();
-app.MapCultureEndpoints();
-
-await app.StartAsync(); // l'API tourne en arrière-plan pendant que le menu console s'affiche
-Console.WriteLine($"API disponible sur : {string.Join(", ", app.Urls)}");
+PlantaGest.Api.ApiEndpoints.MapPlantaGestApi(app, agriculteurService, bailleurService, parcelleService, cultureService, depenseService, recolteService, rendementService);
 
 var agriculteurController = app.Services.GetRequiredService<AgriculteurController>();
 var bailleurController = app.Services.GetRequiredService<BailleurController>();

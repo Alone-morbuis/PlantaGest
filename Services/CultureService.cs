@@ -4,85 +4,107 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-public class CultureService : ICultureService
+/// <summary>
+/// Gère les règles métier et les opérations sur les cultures.
+/// </summary>
+public sealed class CultureService : ICultureService
 {
-    private readonly ICultureRepository _repo;
-    private readonly IParcelleRepository _parcelleRepo;
+    private readonly IRepository<Culture> _repository;
+    private readonly IRepository<Parcelle> _parcelles;
+    private readonly IRepository<Depense> _depenses;
+    private readonly IRepository<Recolte> _recoltes;
 
-    public CultureService(ICultureRepository repo, IParcelleRepository parcelleRepo)
+    public CultureService(
+        IRepository<Culture> repository,
+        IRepository<Parcelle> parcelles,
+        IRepository<Depense> depenses,
+        IRepository<Recolte> recoltes)
     {
-        _repo = repo;
-        _parcelleRepo = parcelleRepo;
+        _repository = repository;
+        _parcelles = parcelles;
+        _depenses = depenses;
+        _recoltes = recoltes;
     }
+
+    public Culture Obtenir(int id) => _repository.GetById(id)
+        ?? throw new CasEntiteIntrouvableException("Culture introuvable.");
 
     public Culture Ajouter(Culture culture)
     {
-        culture.Statut = StatutCulture.EnCours;
-        Valider(culture);
-        _repo.Ajouter(culture);
-        return culture;
+        var parcelle = _parcelles.GetById(culture.ParcelleId)
+            ?? throw new CasEntiteIntrouvableException("Parcelle introuvable.");
+
+        if (culture.SuperficieOccupeeHa <= 0)
+            throw new SuperficieInvalideException("La superficie occupée doit être positive.");
+
+        if (culture.CycleJours <= 0)
+            throw new DateInvalideException("Le cycle doit contenir au moins un jour.");
+
+        // RG2 : la somme des surfaces occupées en cours ne doit pas dépasser la parcelle
+        var occupee = _repository.GetAll()
+            .Where(c => c.ParcelleId == culture.ParcelleId && c.Statut == StatutCulture.EnCours)
+            .Sum(c => c.SuperficieOccupeeHa);
+
+        if (occupee + culture.SuperficieOccupeeHa > parcelle.SuperficieHa)
+            throw new SuperficieInvalideException("La somme des surfaces dépasse la superficie de la parcelle.");
+
+        return _repository.Add(culture);
     }
+
+    public IReadOnlyList<Culture> ObtenirToutes() => _repository.GetAll();
+
+    public IReadOnlyList<Culture> Rechercher(string texte, int? parcelleId = null) => _repository.GetAll()
+        .Where(c => c.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)
+            && (!parcelleId.HasValue || c.ParcelleId == parcelleId.Value))
+        .ToList();
 
     public Culture Modifier(Culture culture)
     {
-        ObtenirParId(culture.Id);
-        Valider(culture);
-        _repo.Modifier(culture);
+        Obtenir(culture.Id);
+        var parcelle = _parcelles.GetById(culture.ParcelleId)
+            ?? throw new CasEntiteIntrouvableException("Parcelle introuvable.");
+
+        if (culture.SuperficieOccupeeHa <= 0)
+            throw new SuperficieInvalideException("La superficie occupée doit être positive.");
+
+        if (culture.CycleJours <= 0)
+            throw new DateInvalideException("Le cycle doit contenir au moins un jour.");
+
+        // RG2 : on exclut la culture en cours de modification du calcul de surface occupée
+        var occupee = _repository.GetAll()
+            .Where(c => c.ParcelleId == culture.ParcelleId && c.Statut == StatutCulture.EnCours && c.Id != culture.Id)
+            .Sum(c => c.SuperficieOccupeeHa);
+
+        if (occupee + culture.SuperficieOccupeeHa > parcelle.SuperficieHa)
+            throw new SuperficieInvalideException("La modification dépasse la superficie de la parcelle.");
+
+        if (!_repository.Update(culture))
+            throw new CasEntiteIntrouvableException("Culture introuvable.");
+
         return culture;
     }
 
     public void Supprimer(int id)
     {
-        ObtenirParId(id);
+        var culture = _repository.GetById(id)
+            ?? throw new CasEntiteIntrouvableException("Culture introuvable.");
 
-        // RG6 (à compléter quand les modules Dépenses et Récoltes seront intégrés) :
-        // refuser la suppression si la culture a des dépenses ou des récoltes,
-        // en levant SuppressionImpossibleException.
+        // RG6 : si la culture a des dépenses ou récoltes, on la passe en Abandonnée au lieu de la supprimer
+        if (_depenses.GetAll().Any(d => d.CultureId == id) || _recoltes.GetAll().Any(r => r.CultureId == id))
+        {
+            culture.Statut = StatutCulture.Abandonnee;
+            _repository.Update(culture);
+            throw new SuppressionImpossibleException("La culture possède des dépenses ou récoltes ; elle a été passée au statut Abandonnée.");
+        }
 
-        _repo.Supprimer(id);
+        _repository.Delete(id);
     }
 
-    public Culture ObtenirParId(int id) =>
-        _repo.TrouverParId(id) ?? throw new EntiteIntrouvableException("Culture", id);
-
-    public List<Culture> Lister() => _repo.ListerTous();
-
-    public List<Culture> RechercherParNom(string mot) => _repo.RechercherParNom(mot);
-
-    public List<Culture> ListerParParcelle(int parcelleId) => _repo.ListerParParcelle(parcelleId);
-
-    public List<Culture> ListerPretes(int jours = 7) =>
-        _repo.ListerTous()
-             .Where(c => c.EstPrete(jours))
-             .OrderBy(c => c.DateRecoltePrevue())
-             .ToList();
-
-    // ---- méthodes privées ----
-
-    private void Valider(Culture c)
+    public IReadOnlyList<Culture> PretesARecolter()
     {
-        if (string.IsNullOrWhiteSpace(c.Nom))
-            throw new PlantaGestException("Le nom de la culture est obligatoire.");
-
-        if (c.SuperficieOccupeeHa <= 0)
-            throw new SuperficieInvalideException();
-
-        if (c.CycleJours <= 0)
-            throw new PlantaGestException("La durée du cycle (en jours) doit être strictement positive.");
-
-        var parcelle = _parcelleRepo.TrouverParId(c.ParcelleId)
-            ?? throw new EntiteIntrouvableException("Parcelle", c.ParcelleId);
-
-        // RG2 : la surface des cultures en cours ne dépasse pas celle de la parcelle
-        if (c.Statut == StatutCulture.EnCours)
-        {
-            double occupee = _repo.ListerParParcelle(parcelle.Id)
-                                  .Where(x => x.Statut == StatutCulture.EnCours && x.Id != c.Id)
-                                  .Sum(x => x.SuperficieOccupeeHa);
-
-            if (occupee + c.SuperficieOccupeeHa > parcelle.SuperficieHa)
-                throw new SuperficieInvalideException(
-                    $"Surface insuffisante : il reste {Math.Round(parcelle.SuperficieHa - occupee, 2)} ha sur la parcelle « {parcelle.Nom} ».");
-        }
+        var limite = DateTime.Now.AddDays(7);
+        return _repository.GetAll()
+            .Where(c => c.Statut == StatutCulture.EnCours && c.DateRecoltePrevue <= limite)
+            .ToList();
     }
 }

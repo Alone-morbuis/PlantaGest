@@ -49,10 +49,10 @@ public sealed class MainController
                 case 1: Profil(); break;
                 case 2: Bailleurs(); break;
                 case 3: Parcelles(); break;
-                case 4: Cultures(); break;
-                case 5: Depenses(); break;
-                case 6: Recoltes(); break;
-                case 7: Rendements(); break;
+                case 4: Gerer(() => new CultureController(_view, _cultures).Executer()); break;
+                case 5: Gerer(() => new DepenseController(_view, _depenses).Executer()); break;
+                case 6: Gerer(() => new RecolteController(_view, _recoltes).Executer()); break;
+                case 7: Gerer(() => new RendementController(_view, _rendements).Executer()); break;
                 case 0: return;
                 default: _view.Ligne("Choix invalide."); break;
             }
@@ -182,127 +182,6 @@ public sealed class MainController
         }
     });
 
-    private void Cultures() => Gerer(() =>
-    {
-        _view.Titre("Cultures");
-        _view.Ligne("1. Ajouter  2. Lister  3. Prêtes à récolter  4. Rechercher  5. Modifier  6. Supprimer");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                _cultures.Ajouter(new Culture
-                {
-                    ParcelleId = _view.LireEntier("Id parcelle : "), Nom = _view.LireTexte("Nom : "),
-                    SuperficieOccupeeHa = _view.LireDouble("Surface occupée ha : "),
-                    DateSemis = _view.LireDate("Date de semis : "), CycleJours = _view.LireEntier("Cycle en jours : ")
-                });
-                break;
-            case 2:
-                foreach (var c in _cultures.ObtenirToutes()) _view.Ligne($"#{c.Id} {c.Nom} - {c.Statut} - récolte prévue {c.DateRecoltePrevue:d}");
-                break;
-            case 3:
-                foreach (var c in _cultures.PretesARecolter()) _view.Ligne($"#{c.Id} {c.Nom} - prévue {c.DateRecoltePrevue:d}");
-                break;
-            case 4:
-                foreach (var c in _cultures.Rechercher(_view.LireTexte("Nom ou partie du nom : "))) _view.Ligne($"#{c.Id} {c.Nom} - parcelle {c.ParcelleId}");
-                break;
-            case 5:
-                var idModifier = _view.LireEntier("Id culture : ");
-                var culture = _cultures.Obtenir(idModifier);
-                culture.Nom = _view.LireTexte($"Nom ({culture.Nom}) : ");
-                culture.SuperficieOccupeeHa = _view.LireDouble($"Surface ({culture.SuperficieOccupeeHa}) : ");
-                culture.CycleJours = _view.LireEntier($"Cycle ({culture.CycleJours}) : ");
-                _cultures.Modifier(culture);
-                break;
-            case 6:
-                _cultures.Supprimer(_view.LireEntier("Id culture : "));
-                _view.Ligne("Culture supprimée.");
-                break;
-        }
-    });
-
-    private void Depenses() => Gerer(() =>
-    {
-        _view.Titre("Dépenses");
-        _view.Ligne("1. Ajouter  2. Lister  3. Total culture  4. Rechercher  5. Totaux par catégorie  6. Supprimer");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                var saisieCategorie = _view.LireTexte("Catégorie (Semence, Engrais, etc.) : ");
-                var categorie = Enum.TryParse<CategorieDepense>(saisieCategorie, true, out var parsed) ? parsed : CategorieDepense.Autre;
-                _depenses.Ajouter(new Depense
-                {
-                    CultureId = _view.LireEntier("Id culture : "), Categorie = categorie,
-                    Description = _view.LireTexte("Description : "), Montant = _view.LireDecimal("Montant : "), Date = DateTime.Now
-                });
-                break;
-            case 2:
-                foreach (var d in _depenses.ObtenirToutes()) _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
-                break;
-            case 3:
-                var id = _view.LireEntier("Id culture : ");
-                _view.Ligne($"Total : {_depenses.TotalCulture(id):C}");
-                break;
-            case 4:
-                var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
-                foreach (var d in _depenses.Rechercher(cultureId == 0 ? null : cultureId)) _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
-                break;
-            case 5:
-                foreach (var total in _depenses.TotauxParCategorie()) _view.Ligne($"{total.Key} : {total.Value:C}");
-                break;
-            case 6:
-                _depenses.Supprimer(_view.LireEntier("Id dépense : "));
-                break;
-        }
-    });
-
-    private void Recoltes() => Gerer(() =>
-    {
-        _view.Titre("Récoltes");
-        _view.Ligne("1. Ajouter  2. Lister  3. Rechercher  4. Supprimer");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                _recoltes.Ajouter(new Recolte
-                {
-                    CultureId = _view.LireEntier("Id culture : "), Date = _view.LireDate("Date récolte : "),
-                    QuantiteKg = _view.LireDouble("Quantité kg : ")
-                });
-                break;
-            case 2:
-                foreach (var r in _recoltes.ObtenirToutes()) _view.Ligne($"#{r.Id} Culture {r.CultureId} - {r.QuantiteKg} kg - {r.Date:d}");
-                break;
-            case 3:
-                var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
-                foreach (var r in _recoltes.Rechercher(cultureId == 0 ? null : cultureId)) _view.Ligne($"#{r.Id} Culture {r.CultureId} - {r.QuantiteKg} kg - {r.Date:d}");
-                break;
-            case 4:
-                _recoltes.Supprimer(_view.LireEntier("Id récolte : "));
-                break;
-        }
-    });
-
-    private void Rendements() => Gerer(() =>
-    {
-        _view.Titre("Rendements");
-        _view.Ligne("1. Culture  2. Parcelle  3. Types  4. Classement cultures");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                var cid = _view.LireEntier("Id culture : ");
-                _view.Ligne($"Rendement : {_rendements.RendementCulture(cid):0.##} kg/ha");
-                break;
-            case 2:
-                var pid = _view.LireEntier("Id parcelle : ");
-                _view.Ligne($"Rendement : {_rendements.RendementParcelle(pid):0.##} kg/ha");
-                break;
-            case 3:
-                foreach (var item in _rendements.RendementMoyenParType()) _view.Ligne($"{item.Key} : {item.Value:0.##} kg/ha");
-                break;
-            case 4:
-                foreach (var item in _rendements.ClassementCultures()) _view.Ligne($"{item.Culture.Nom} : {item.Rendement:0.##} kg/ha");
-                break;
-        }
-    });
 }
 
 // Marqueur utilisé uniquement pour organiser les exceptions métier locales.
