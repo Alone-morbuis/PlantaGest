@@ -1,7 +1,6 @@
 namespace PlantaGest.Models;
 
 public enum StatutParcelle { Propre, Louee }
-public enum StatutCulture { EnCours, Recoltee, Abandonnee }
 public enum CategorieDepense { Semence, Sarclage, Traitement, Engrais, MainOeuvre, Transport, Autre }
 
 public class Agriculteur
@@ -31,18 +30,6 @@ public class Parcelle
     public decimal CoutLocation { get; set; }
     public int AgriculteurId { get; set; }
     public int? BailleurId { get; set; }
-}
-
-public class Culture
-{
-    public int Id { get; set; }
-    public int ParcelleId { get; set; }
-    public string Nom { get; set; } = "";
-    public double SuperficieOccupeeHa { get; set; }
-    public DateTime DateSemis { get; set; }
-    public int CycleJours { get; set; }
-    public StatutCulture Statut { get; set; } = StatutCulture.EnCours;
-    public DateTime DateRecoltePrevue => DateSemis.AddDays(CycleJours);
 }
 
 public class Depense
