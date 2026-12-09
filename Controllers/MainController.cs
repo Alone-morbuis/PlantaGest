@@ -52,7 +52,7 @@ public sealed class MainController
                 case 4: Gerer(() => new CultureController(_view, _cultures).Executer()); break;
                 case 5: Gerer(() => new DepenseController(_view, _depenses).Executer()); break;
                 case 6: Gerer(() => new RecolteController(_view, _recoltes).Executer()); break;
-                case 7: Rendements(); break;
+                case 7: Gerer(() => new RendementController(_view, _rendements).Executer()); break;
                 case 0: return;
                 default: _view.Ligne("Choix invalide."); break;
             }
@@ -182,28 +182,6 @@ public sealed class MainController
         }
     });
 
-    private void Rendements() => Gerer(() =>
-    {
-        _view.Titre("Rendements");
-        _view.Ligne("1. Culture  2. Parcelle  3. Types  4. Classement cultures");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                var cid = _view.LireEntier("Id culture : ");
-                _view.Ligne($"Rendement : {_rendements.RendementCulture(cid):0.##} kg/ha");
-                break;
-            case 2:
-                var pid = _view.LireEntier("Id parcelle : ");
-                _view.Ligne($"Rendement : {_rendements.RendementParcelle(pid):0.##} kg/ha");
-                break;
-            case 3:
-                foreach (var item in _rendements.RendementMoyenParType()) _view.Ligne($"{item.Key} : {item.Value:0.##} kg/ha");
-                break;
-            case 4:
-                foreach (var item in _rendements.ClassementCultures()) _view.Ligne($"{item.Culture.Nom} : {item.Rendement:0.##} kg/ha");
-                break;
-        }
-    });
 }
 
 // Marqueur utilisé uniquement pour organiser les exceptions métier locales.
