@@ -51,7 +51,7 @@ public sealed class MainController
                 case 3: Parcelles(); break;
                 case 4: Gerer(() => new CultureController(_view, _cultures).Executer()); break;
                 case 5: Gerer(() => new DepenseController(_view, _depenses).Executer()); break;
-                case 6: Recoltes(); break;
+                case 6: Gerer(() => new RecolteController(_view, _recoltes).Executer()); break;
                 case 7: Rendements(); break;
                 case 0: return;
                 default: _view.Ligne("Choix invalide."); break;
@@ -178,32 +178,6 @@ public sealed class MainController
                 var statutFiltre = saisieStatut.Equals("Louee", StringComparison.OrdinalIgnoreCase)
                     ? StatutParcelle.Louee : StatutParcelle.Propre;
                 foreach (var p in _parcelles.Filtrer(statutFiltre)) _view.Ligne($"#{p.Id} {p.Nom} - {p.SuperficieHa} ha");
-                break;
-        }
-    });
-
-    private void Recoltes() => Gerer(() =>
-    {
-        _view.Titre("Récoltes");
-        _view.Ligne("1. Ajouter  2. Lister  3. Rechercher  4. Supprimer");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                _recoltes.Ajouter(new Recolte
-                {
-                    CultureId = _view.LireEntier("Id culture : "), Date = _view.LireDate("Date récolte : "),
-                    QuantiteKg = _view.LireDouble("Quantité kg : ")
-                });
-                break;
-            case 2:
-                foreach (var r in _recoltes.ObtenirToutes()) _view.Ligne($"#{r.Id} Culture {r.CultureId} - {r.QuantiteKg} kg - {r.Date:d}");
-                break;
-            case 3:
-                var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
-                foreach (var r in _recoltes.Rechercher(cultureId == 0 ? null : cultureId)) _view.Ligne($"#{r.Id} Culture {r.CultureId} - {r.QuantiteKg} kg - {r.Date:d}");
-                break;
-            case 4:
-                _recoltes.Supprimer(_view.LireEntier("Id récolte : "));
                 break;
         }
     });

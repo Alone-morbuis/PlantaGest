@@ -31,10 +31,3 @@ public class Parcelle
     public int? BailleurId { get; set; }
 }
 
-public class Recolte
-{
-    public int Id { get; set; }
-    public int CultureId { get; set; }
-    public DateTime Date { get; set; }
-    public double QuantiteKg { get; set; }
-}

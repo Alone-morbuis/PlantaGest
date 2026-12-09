@@ -32,14 +32,6 @@ public interface IParcelleService
     double SurfaceDisponible(int id);
 }
 
-public interface IRecolteService
-{
-    Recolte Ajouter(Recolte recolte);
-    IReadOnlyList<Recolte> ObtenirToutes();
-    IReadOnlyList<Recolte> Rechercher(int? cultureId = null, DateTime? debut = null, DateTime? fin = null);
-    void Supprimer(int id);
-}
-
 public interface IRendementService
 {
     double RendementCulture(int cultureId);
