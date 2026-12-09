@@ -1,60 +1,76 @@
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+// FICHIER D'EXEMPLE pour tester TES 4 modules (console + API) en local.
+// Ne remplace pas le Program.cs du chef : copie ce contenu dans une branche de test
+// ou reprends seulement les lignes d'enregistrement (AddSingleton) et de MapXxxEndpoints.
+
+using System.Text;
+using System.Text.Json.Serialization;
+using PlantaGest.Api;
 using PlantaGest.Controllers;
-using PlantaGest.Models;
 using PlantaGest.Repositories;
 using PlantaGest.Services;
 using PlantaGest.Views;
+using PlantaGest.Data;
+
+
+
+Console.OutputEncoding = Encoding.UTF8; // pour afficher correctement é, è, à...
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.ClearProviders(); // évite de mélanger les logs du serveur avec le menu console
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter())); // enums en texte dans le JSON
 
-var agriculteurs = new InMemoryRepository<Agriculteur>();
-var bailleurs = new InMemoryRepository<Bailleur>();
-var parcelles = new InMemoryRepository<Parcelle>();
-var cultures = new InMemoryRepository<Culture>();
-var depenses = new InMemoryRepository<Depense>();
-var recoltes = new InMemoryRepository<Recolte>();
+// Repositories : UN SEUL exemplaire (singleton) partagé par la console et l'API
+builder.Services.AddSingleton<IAgriculteurRepository, AgriculteurRepository>();
+builder.Services.AddSingleton<IBailleurRepository, BailleurRepository>();
+builder.Services.AddSingleton<IParcelleRepository, ParcelleRepository>();
+builder.Services.AddSingleton<ICultureRepository, CultureRepository>();
 
-var agriculteurService = new AgriculteurService(agriculteurs);
-var bailleurService = new BailleurService(bailleurs, parcelles);
-var parcelleService = new ParcelleService(parcelles, cultures, bailleurs);
-var cultureService = new CultureService(cultures, parcelles, depenses, recoltes);
-var depenseService = new DepenseService(depenses, cultures);
-var recolteService = new RecolteService(recoltes, cultures);
-var rendementService = new RendementService(cultures, parcelles, recoltes);
+// Services
+builder.Services.AddSingleton<IAgriculteurService, AgriculteurService>();
+builder.Services.AddSingleton<IBailleurService, BailleurService>();
+builder.Services.AddSingleton<IParcelleService, ParcelleService>();
+builder.Services.AddSingleton<ICultureService, CultureService>();
 
-// Chargement de démonstration.
-try
-{
-    agriculteurService.Creer(new Agriculteur { Nom = "Konan", Prenom = "Yao", Telephone = "0700000000", Localite = "Yamoussoukro" });
-}
-catch { }
-var maraicher = bailleurService.Ajouter(new Bailleur { Nom = "Famille Traoré", Telephone = "0101020304" });
-var p1 = parcelleService.Ajouter(new Parcelle { Nom = "Nord", SuperficieHa = 3.5, Localisation = "Bouaké", Statut = StatutParcelle.Propre, AgriculteurId = 1 });
-var p2 = parcelleService.Ajouter(new Parcelle { Nom = "Sud", SuperficieHa = 5, Localisation = "Korhogo", Statut = StatutParcelle.Louee, CoutLocation = 750000, BailleurId = maraicher.Id, AgriculteurId = 1 });
-var c1 = cultureService.Ajouter(new Culture { ParcelleId = p1.Id, Nom = "Maïs", SuperficieOccupeeHa = 2, DateSemis = DateTime.Today.AddDays(-60), CycleJours = 110 });
-var c2 = cultureService.Ajouter(new Culture { ParcelleId = p2.Id, Nom = "Manioc", SuperficieOccupeeHa = 3, DateSemis = DateTime.Today.AddDays(-30), CycleJours = 300 });
-var c3 = cultureService.Ajouter(new Culture { ParcelleId = p2.Id, Nom = "Cacao", SuperficieOccupeeHa = 1.5, DateSemis = DateTime.Today.AddDays(-365), CycleJours = 730 });
-depenseService.Ajouter(new Depense { CultureId = c1.Id, Categorie = CategorieDepense.Semence, Description = "Semences améliorées", Montant = 125000, Date = DateTime.Today.AddDays(-55) });
-depenseService.Ajouter(new Depense { CultureId = c1.Id, Categorie = CategorieDepense.Engrais, Description = "Engrais NPK", Montant = 90000, Date = DateTime.Today.AddDays(-40) });
-recolteService.Ajouter(new Recolte { CultureId = c1.Id, Date = DateTime.Today.AddDays(-5), QuantiteKg = 6200 });
-recolteService.Ajouter(new Recolte { CultureId = c2.Id, Date = DateTime.Today, QuantiteKg = 7800 });
+// Views et Controllers de la console
+builder.Services.AddSingleton<AgriculteurView>();
+builder.Services.AddSingleton<BailleurView>();
+builder.Services.AddSingleton<ParcelleView>();
+builder.Services.AddSingleton<CultureView>();
+builder.Services.AddSingleton<AgriculteurController>();
+builder.Services.AddSingleton<BailleurController>();
+builder.Services.AddSingleton<ParcelleController>();
+builder.Services.AddSingleton<CultureController>();
 
 var app = builder.Build();
 app.Urls.Add("http://localhost:5080");
 
 PlantaGest.Api.ApiEndpoints.MapPlantaGestApi(app, agriculteurService, bailleurService, parcelleService, cultureService, depenseService, recolteService, rendementService);
 
-var apiTask = app.RunAsync();
+var agriculteurController = app.Services.GetRequiredService<AgriculteurController>();
+var bailleurController = app.Services.GetRequiredService<BailleurController>();
+var parcelleController = app.Services.GetRequiredService<ParcelleController>();
+var cultureController = app.Services.GetRequiredService<CultureController>();
 
-Console.WriteLine("PlantaGest démarre...");
-Console.WriteLine("API disponible sur http://localhost:5080");
+int choix;
+do
+{
+    Console.WriteLine();
+    Console.WriteLine("===== PLANTAGEST =====");
+    Console.WriteLine("1. Profil de l'exploitant");
+    Console.WriteLine("2. Bailleurs");
+    Console.WriteLine("3. Parcelles");
+    Console.WriteLine("4. Cultures");
+    Console.WriteLine("0. Quitter");
+    choix = ConsoleHelper.LireChoix(4);
 
-var controller = new MainController(new ConsoleView(), agriculteurService, bailleurService,
-    parcelleService, cultureService, depenseService, recolteService, rendementService);
-controller.Executer();
+    switch (choix)
+    {
+        case 1: agriculteurController.Demarrer(); break;
+        case 2: bailleurController.Demarrer(); break;
+        case 3: parcelleController.Demarrer(); break;
+        case 4: cultureController.Demarrer(); break;
+    }
+} while (choix != 0);
 
 await app.StopAsync();
-await apiTask;
