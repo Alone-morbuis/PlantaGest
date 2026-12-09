@@ -50,7 +50,7 @@ public sealed class MainController
                 case 2: Bailleurs(); break;
                 case 3: Parcelles(); break;
                 case 4: Gerer(() => new CultureController(_view, _cultures).Executer()); break;
-                case 5: Depenses(); break;
+                case 5: Gerer(() => new DepenseController(_view, _depenses).Executer()); break;
                 case 6: Recoltes(); break;
                 case 7: Rendements(); break;
                 case 0: return;
@@ -178,41 +178,6 @@ public sealed class MainController
                 var statutFiltre = saisieStatut.Equals("Louee", StringComparison.OrdinalIgnoreCase)
                     ? StatutParcelle.Louee : StatutParcelle.Propre;
                 foreach (var p in _parcelles.Filtrer(statutFiltre)) _view.Ligne($"#{p.Id} {p.Nom} - {p.SuperficieHa} ha");
-                break;
-        }
-    });
-
-    private void Depenses() => Gerer(() =>
-    {
-        _view.Titre("Dépenses");
-        _view.Ligne("1. Ajouter  2. Lister  3. Total culture  4. Rechercher  5. Totaux par catégorie  6. Supprimer");
-        switch (_view.LireEntier("Choix : "))
-        {
-            case 1:
-                var saisieCategorie = _view.LireTexte("Catégorie (Semence, Engrais, etc.) : ");
-                var categorie = Enum.TryParse<CategorieDepense>(saisieCategorie, true, out var parsed) ? parsed : CategorieDepense.Autre;
-                _depenses.Ajouter(new Depense
-                {
-                    CultureId = _view.LireEntier("Id culture : "), Categorie = categorie,
-                    Description = _view.LireTexte("Description : "), Montant = _view.LireDecimal("Montant : "), Date = DateTime.Now
-                });
-                break;
-            case 2:
-                foreach (var d in _depenses.ObtenirToutes()) _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
-                break;
-            case 3:
-                var id = _view.LireEntier("Id culture : ");
-                _view.Ligne($"Total : {_depenses.TotalCulture(id):C}");
-                break;
-            case 4:
-                var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
-                foreach (var d in _depenses.Rechercher(cultureId == 0 ? null : cultureId)) _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
-                break;
-            case 5:
-                foreach (var total in _depenses.TotauxParCategorie()) _view.Ligne($"{total.Key} : {total.Value:C}");
-                break;
-            case 6:
-                _depenses.Supprimer(_view.LireEntier("Id dépense : "));
                 break;
         }
     });

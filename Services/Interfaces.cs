@@ -32,17 +32,6 @@ public interface IParcelleService
     double SurfaceDisponible(int id);
 }
 
-public interface IDepenseService
-{
-    Depense Ajouter(Depense depense);
-    IReadOnlyList<Depense> ObtenirToutes();
-    IReadOnlyList<Depense> Rechercher(int? cultureId = null, CategorieDepense? categorie = null, DateTime? debut = null, DateTime? fin = null);
-    void Supprimer(int id);
-    decimal TotalCulture(int cultureId);
-    decimal TotalCategorie(CategorieDepense categorie);
-    IReadOnlyDictionary<CategorieDepense, decimal> TotauxParCategorie();
-}
-
 public interface IRecolteService
 {
     Recolte Ajouter(Recolte recolte);
