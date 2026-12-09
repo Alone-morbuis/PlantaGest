@@ -1,7 +1,6 @@
 namespace PlantaGest.Models;
 
 public enum StatutParcelle { Propre, Louee }
-public enum CategorieDepense { Semence, Sarclage, Traitement, Engrais, MainOeuvre, Transport, Autre }
 
 public class Agriculteur
 {
@@ -32,20 +31,3 @@ public class Parcelle
     public int? BailleurId { get; set; }
 }
 
-public class Depense
-{
-    public int Id { get; set; }
-    public int CultureId { get; set; }
-    public CategorieDepense Categorie { get; set; }
-    public string Description { get; set; } = "";
-    public decimal Montant { get; set; }
-    public DateTime Date { get; set; }
-}
-
-public class Recolte
-{
-    public int Id { get; set; }
-    public int CultureId { get; set; }
-    public DateTime Date { get; set; }
-    public double QuantiteKg { get; set; }
-}
