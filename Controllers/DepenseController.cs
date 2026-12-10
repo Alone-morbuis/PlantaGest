@@ -11,11 +11,13 @@ public sealed class DepenseController
 {
     private readonly ConsoleView _view;
     private readonly IDepenseService _depenses;
+    private readonly ICultureService _cultures;
 
-    public DepenseController(ConsoleView view, IDepenseService depenses)
+    public DepenseController(ConsoleView view, IDepenseService depenses, ICultureService cultures)
     {
         _view = view;
         _depenses = depenses;
+        _cultures = cultures;
     }
 
     public void Executer()
@@ -23,9 +25,14 @@ public sealed class DepenseController
         _view.Titre("Dépenses");
         _view.Ligne("1. Ajouter  2. Lister  3. Total culture  4. Rechercher  5. Totaux par catégorie  6. Supprimer");
 
+        var nomsCultures = _cultures.ObtenirToutes().ToDictionary(c => c.Id, c => c.Nom);
+
         switch (_view.LireEntier("Choix : "))
         {
             case 1:
+                foreach (var c in _cultures.ObtenirToutes())
+                    _view.Ligne($"  #{c.Id} {c.Nom}");
+
                 var saisieCategorie = _view.LireTexte("Catégorie (Semence, Engrais, etc.) : ");
                 var categorie = Enum.TryParse<CategorieDepense>(saisieCategorie, true, out var parsed)
                     ? parsed
@@ -43,7 +50,10 @@ public sealed class DepenseController
 
             case 2:
                 foreach (var d in _depenses.ObtenirToutes())
-                    _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
+                {
+                    var nomC = nomsCultures.GetValueOrDefault(d.CultureId, $"Culture #{d.CultureId}");
+                    _view.Ligne($"#{d.Id} {nomC} - {d.Categorie} - {d.Montant:C}");
+                }
                 break;
 
             case 3:
@@ -54,7 +64,10 @@ public sealed class DepenseController
             case 4:
                 var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
                 foreach (var d in _depenses.Rechercher(cultureId == 0 ? null : cultureId))
-                    _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
+                {
+                    var nomC = nomsCultures.GetValueOrDefault(d.CultureId, $"Culture #{d.CultureId}");
+                    _view.Ligne($"#{d.Id} {nomC} - {d.Categorie} - {d.Montant:C}");
+                }
                 break;
 
             case 5:
