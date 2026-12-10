@@ -1,67 +1,83 @@
-using PlantaGest.Models;
+using PlantaGest.Exceptions;
 using PlantaGest.Services;
 using PlantaGest.Views;
 
 namespace PlantaGest.Controllers;
 
-/// <summary>
-/// Gère les interactions console pour les bailleurs.
-/// </summary>
-public sealed class BailleurController
+public class BailleurController
 {
-    private readonly ConsoleView _view;
-    private readonly IBailleurService _bailleurs;
+    private readonly IBailleurService _service;
+    private readonly BailleurView _view;
 
-    public BailleurController(ConsoleView view, IBailleurService bailleurs)
+    public BailleurController(IBailleurService service, BailleurView view)
     {
+        _service = service;
         _view = view;
-        _bailleurs = bailleurs;
     }
 
-    public void Executer()
+    public void Demarrer()
     {
-        _view.Titre("Bailleurs");
-        _view.Ligne("1. Ajouter  2. Lister  3. Rechercher  4. Modifier  5. Supprimer  6. Parcelles/loyers");
-
-        switch (_view.LireEntier("Choix : "))
+        int choix;
+        do
         {
-            case 1:
-                _bailleurs.Ajouter(new Bailleur
+            choix = _view.AfficherMenu();
+            try
+            {
+                switch (choix)
                 {
-                    Nom = _view.LireTexte("Nom : "),
-                    Telephone = _view.LireTexte("Téléphone : ")
-                });
-                break;
+                    case 1: Ajouter(); break;
+                    case 2: _view.AfficherListe(_service.Lister()); break;
+                    case 3: Modifier(); break;
+                    case 4: Supprimer(); break;
+                    case 5: _view.AfficherListe(_service.RechercherParNom(_view.LireMot())); break;
+                    case 6: AfficherParcellesEtLoyers(); break;
+                }
+            }
+            catch (PlantaGestException ex)
+            {
+                _view.AfficherErreur(ex.Message);
+            }
 
-            case 2:
-                foreach (var b in _bailleurs.ObtenirTous())
-                    _view.Ligne($"#{b.Id} {b.Nom} - {b.Telephone}");
-                break;
+            if (choix != 0) _view.Pause();
+        } while (choix != 0);
+    }
 
-            case 3:
-                foreach (var b in _bailleurs.Rechercher(_view.LireTexte("Nom à rechercher : ")))
-                    _view.Ligne($"#{b.Id} {b.Nom} - {b.Telephone}");
-                break;
+    private void Ajouter()
+    {
+        var cree = _service.Ajouter(_view.SaisirBailleur());
+        _view.AfficherSucces($"Bailleur ajouté (Id {cree.Id}).");
+    }
 
-            case 4:
-                var idModifier = _view.LireEntier("Id bailleur : ");
-                var bailleur = _bailleurs.Obtenir(idModifier);
-                bailleur.Nom = _view.LireTexte($"Nom ({bailleur.Nom}) : ");
-                bailleur.Telephone = _view.LireTexte($"Téléphone ({bailleur.Telephone}) : ");
-                _bailleurs.Modifier(bailleur);
-                break;
+    private void Modifier()
+    {
+        _view.AfficherListe(_service.Lister());
+        int id = _view.LireId();
+        var existant = _service.ObtenirParId(id);
 
-            case 5:
-                _bailleurs.Supprimer(_view.LireEntier("Id bailleur : "));
-                _view.Ligne("Bailleur supprimé.");
-                break;
+        var modifie = _view.SaisirBailleur(existant);
+        modifie.Id = id;
+        _service.Modifier(modifie);
+        _view.AfficherSucces("Bailleur modifié.");
+    }
 
-            case 6:
-                var idDetail = _view.LireEntier("Id bailleur : ");
-                foreach (var p in _bailleurs.ObtenirParcelles(idDetail))
-                    _view.Ligne($"#{p.Id} {p.Nom} - loyer {p.CoutLocation:C}");
-                _view.Ligne($"Total des loyers : {_bailleurs.ObtenirTotalLoyers(idDetail):C}");
-                break;
-        }
+    private void Supprimer()
+    {
+        _view.AfficherListe(_service.Lister());
+        int id = _view.LireId();
+        var existant = _service.ObtenirParId(id);
+
+        if (!_view.ConfirmerSuppression(existant)) return;
+
+        _service.Supprimer(id);
+        _view.AfficherSucces("Bailleur supprimé.");
+    }
+
+    private void AfficherParcellesEtLoyers()
+    {
+        _view.AfficherListe(_service.Lister());
+        int id = _view.LireId();
+        var bailleur = _service.ObtenirParId(id);
+
+        _view.AfficherParcellesEtLoyers(bailleur, _service.ParcellesDuBailleur(id), _service.TotalLoyers(id));
     }
 }
