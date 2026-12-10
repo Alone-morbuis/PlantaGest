@@ -46,12 +46,12 @@ public sealed class MainController
 
             switch (_view.LireEntier("Choix : "))
             {
-                case 1: Gerer(() => new ProfilController(_view, _agriculteur).Executer()); break;
-                case 2: Gerer(() => new BailleurController(_view, _bailleurs).Executer()); break;
-                case 3: Gerer(() => new ParcelleController(_view, _parcelles, _bailleurs).Executer()); break;
-                case 4: Gerer(() => new CultureController(_view, _cultures, _parcelles).Executer()); break;
-                case 5: Gerer(() => new DepenseController(_view, _depenses, _cultures).Executer()); break;
-                case 6: Gerer(() => new RecolteController(_view, _recoltes, _cultures).Executer()); break;
+                case 1: Profil(); break;
+                case 2: Bailleurs(); break;
+                case 3: Parcelles(); break;
+                case 4: Gerer(() => new CultureController(_view, _cultures).Executer()); break;
+                case 5: Gerer(() => new DepenseController(_view, _depenses).Executer()); break;
+                case 6: Gerer(() => new RecolteController(_view, _recoltes).Executer()); break;
                 case 7: Gerer(() => new RendementController(_view, _rendements).Executer()); break;
                 case 0: return;
                 default: _view.Ligne("Choix invalide."); break;
@@ -66,6 +66,121 @@ public sealed class MainController
         { _view.Ligne("Erreur : " + ex.Message); }
         catch (Exception ex) { _view.Ligne("Erreur : " + ex.Message); }
     }
+
+    private void Profil() => Gerer(() =>
+    {
+        try
+        {
+            var a = _agriculteur.Obtenir();
+            _view.Titre("Profil exploitant");
+            _view.Ligne($"{a.Prenom} {a.Nom} - {a.Telephone} - {a.Localite}");
+            if (_view.LireTexte("Modifier ? (o/n) : ").ToLowerInvariant() == "o")
+            {
+                a.Nom = _view.LireTexte("Nom : ");
+                a.Prenom = _view.LireTexte("Prénom : ");
+                a.Telephone = _view.LireTexte("Téléphone : ");
+                a.Localite = _view.LireTexte("Localité : ");
+                _agriculteur.Modifier(a);
+            }
+        }
+        catch (CasEntiteIntrouvableException)
+        {
+            _agriculteur.Creer(new Agriculteur
+            {
+                Nom = _view.LireTexte("Nom : "),
+                Prenom = _view.LireTexte("Prénom : "),
+                Telephone = _view.LireTexte("Téléphone : "),
+                Localite = _view.LireTexte("Localité : ")
+            });
+        }
+    });
+
+    private void Bailleurs() => Gerer(() =>
+    {
+        _view.Titre("Bailleurs");
+        _view.Ligne("1. Ajouter  2. Lister  3. Rechercher  4. Modifier  5. Supprimer  6. Parcelles/loyers");
+        switch (_view.LireEntier("Choix : "))
+        {
+            case 1:
+                _bailleurs.Ajouter(new Bailleur { Nom = _view.LireTexte("Nom : "), Telephone = _view.LireTexte("Téléphone : ") });
+                break;
+            case 2:
+                foreach (var b in _bailleurs.ObtenirTous()) _view.Ligne($"#{b.Id} {b.Nom} - {b.Telephone}");
+                break;
+            case 3:
+                foreach (var b in _bailleurs.Rechercher(_view.LireTexte("Nom à rechercher : "))) _view.Ligne($"#{b.Id} {b.Nom} - {b.Telephone}");
+                break;
+            case 4:
+                var idModifier = _view.LireEntier("Id bailleur : ");
+                var bailleur = _bailleurs.Obtenir(idModifier);
+                bailleur.Nom = _view.LireTexte($"Nom ({bailleur.Nom}) : ");
+                bailleur.Telephone = _view.LireTexte($"Téléphone ({bailleur.Telephone}) : ");
+                _bailleurs.Modifier(bailleur);
+                break;
+            case 5:
+                _bailleurs.Supprimer(_view.LireEntier("Id bailleur : "));
+                _view.Ligne("Bailleur supprimé.");
+                break;
+            case 6:
+                var idDetail = _view.LireEntier("Id bailleur : ");
+                foreach (var p in _bailleurs.ObtenirParcelles(idDetail)) _view.Ligne($"#{p.Id} {p.Nom} - loyer {p.CoutLocation:C}");
+                _view.Ligne($"Total des loyers : {_bailleurs.ObtenirTotalLoyers(idDetail):C}");
+                break;
+        }
+    });
+
+    private void Parcelles() => Gerer(() =>
+    {
+        _view.Titre("Parcelles");
+        _view.Ligne("1. Ajouter  2. Lister  3. Rechercher  4. Surface disponible  5. Modifier  6. Supprimer  7. Filtrer");
+        switch (_view.LireEntier("Choix : "))
+        {
+            case 1:
+                var statut = _view.LireTexte("Statut (Propre/Louee) : ").Equals("Louee", StringComparison.OrdinalIgnoreCase)
+                    ? StatutParcelle.Louee : StatutParcelle.Propre;
+                var parcelle = new Parcelle
+                {
+                    Nom = _view.LireTexte("Nom : "), SuperficieHa = _view.LireDouble("Superficie ha : "),
+                    Localisation = _view.LireTexte("Localisation : "), Statut = statut,
+                    AgriculteurId = 1
+                };
+                if (statut == StatutParcelle.Louee)
+                {
+                    parcelle.BailleurId = _view.LireEntier("Id bailleur : ");
+                    parcelle.CoutLocation = _view.LireDecimal("Coût location : ");
+                }
+                _parcelles.Ajouter(parcelle);
+                break;
+            case 2:
+                foreach (var p in _parcelles.ObtenirToutes()) _view.Ligne($"#{p.Id} {p.Nom} - {p.SuperficieHa} ha - {p.Statut}");
+                break;
+            case 3:
+                foreach (var p in _parcelles.Rechercher(_view.LireTexte("Recherche : "))) _view.Ligne($"#{p.Id} {p.Nom} - {p.Localisation}");
+                break;
+            case 4:
+                var id = _view.LireEntier("Id parcelle : ");
+                _view.Ligne($"Surface disponible : {_parcelles.SurfaceDisponible(id):0.##} ha");
+                break;
+            case 5:
+                var idModifier = _view.LireEntier("Id parcelle : ");
+                var parcelleModifier = _parcelles.ObtenirToutes().First(p => p.Id == idModifier);
+                parcelleModifier.Nom = _view.LireTexte($"Nom ({parcelleModifier.Nom}) : ");
+                parcelleModifier.SuperficieHa = _view.LireDouble($"Superficie ({parcelleModifier.SuperficieHa}) : ");
+                parcelleModifier.Localisation = _view.LireTexte($"Localisation ({parcelleModifier.Localisation}) : ");
+                _parcelles.Modifier(parcelleModifier);
+                break;
+            case 6:
+                _parcelles.Supprimer(_view.LireEntier("Id parcelle : "));
+                _view.Ligne("Parcelle supprimée.");
+                break;
+            case 7:
+                var saisieStatut = _view.LireTexte("Statut (Propre/Louee) : ");
+                var statutFiltre = saisieStatut.Equals("Louee", StringComparison.OrdinalIgnoreCase)
+                    ? StatutParcelle.Louee : StatutParcelle.Propre;
+                foreach (var p in _parcelles.Filtrer(statutFiltre)) _view.Ligne($"#{p.Id} {p.Nom} - {p.SuperficieHa} ha");
+                break;
+        }
+    });
 
 }
 

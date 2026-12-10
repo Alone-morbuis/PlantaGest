@@ -4,59 +4,61 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-/// <summary>
-/// Gère les règles métier et les opérations sur les bailleurs.
-/// </summary>
-public sealed class BailleurService : IBailleurService
+public class BailleurService : IBailleurService
 {
-    private readonly IRepository<Bailleur> _repository;
-    private readonly IRepository<Parcelle> _parcelles;
+    private readonly IBailleurRepository _repo;
+    private readonly IParcelleRepository _parcelleRepo;
 
-    public BailleurService(IRepository<Bailleur> repository, IRepository<Parcelle> parcelles)
+    public BailleurService(IBailleurRepository repo, IParcelleRepository parcelleRepo)
     {
-        _repository = repository;
-        _parcelles = parcelles;
+        _repo = repo;
+        _parcelleRepo = parcelleRepo;
     }
 
     public Bailleur Ajouter(Bailleur bailleur)
     {
-        if (string.IsNullOrWhiteSpace(bailleur.Nom))
-            throw new ArgumentException("Le nom du bailleur est obligatoire.");
-        return _repository.Add(bailleur);
+        Valider(bailleur);
+        _repo.Ajouter(bailleur);
+        return bailleur;
     }
-
-    public Bailleur Obtenir(int id) => _repository.GetById(id)
-        ?? throw new CasEntiteIntrouvableException("Bailleur introuvable.");
-
-    public IReadOnlyList<Bailleur> ObtenirTous() => _repository.GetAll();
-
-    public IReadOnlyList<Bailleur> Rechercher(string nom) =>
-        _repository.GetAll().Where(b => b.Nom.Contains(nom, StringComparison.OrdinalIgnoreCase)).ToList();
 
     public Bailleur Modifier(Bailleur bailleur)
     {
-        if (_repository.Update(bailleur)) return bailleur;
-        throw new CasEntiteIntrouvableException("Bailleur introuvable.");
-    }
-
-    public IReadOnlyList<Parcelle> ObtenirParcelles(int id)
-    {
-        Obtenir(id);
-        return _parcelles.GetAll().Where(p => p.BailleurId == id).ToList();
-    }
-
-    public decimal ObtenirTotalLoyers(int id)
-    {
-        Obtenir(id);
-        return _parcelles.GetAll().Where(p => p.BailleurId == id).Sum(p => p.CoutLocation);
+        Valider(bailleur);
+        if (!_repo.Modifier(bailleur))
+            throw new EntiteIntrouvableException("Bailleur", bailleur.Id);
+        return bailleur;
     }
 
     public void Supprimer(int id)
     {
-        Obtenir(id);
-        if (_parcelles.GetAll().Any(p => p.BailleurId == id))
-            throw new SuppressionImpossibleException("Le bailleur possède des parcelles louées.");
-        if (!_repository.Delete(id))
-            throw new SuppressionImpossibleException("Impossible de supprimer le bailleur.");
+        ObtenirParId(id); // lève EntiteIntrouvableException si absent
+
+        if (_parcelleRepo.ListerParBailleur(id).Any())
+            throw new SuppressionImpossibleException("Ce bailleur a encore des parcelles.");
+
+        _repo.Supprimer(id);
+    }
+
+    public Bailleur ObtenirParId(int id) =>
+        _repo.TrouverParId(id) ?? throw new EntiteIntrouvableException("Bailleur", id);
+
+    public List<Bailleur> Lister() => _repo.ListerTous();
+
+    public List<Bailleur> RechercherParNom(string mot) => _repo.RechercherParNom(mot);
+
+    public List<Parcelle> ParcellesDuBailleur(int bailleurId)
+    {
+        ObtenirParId(bailleurId);
+        return _parcelleRepo.ListerParBailleur(bailleurId);
+    }
+
+    public decimal TotalLoyers(int bailleurId) =>
+        ParcellesDuBailleur(bailleurId).Sum(p => p.CoutLocation);
+
+    private static void Valider(Bailleur b)
+    {
+        if (string.IsNullOrWhiteSpace(b.Nom))
+            throw new PlantaGestException("Le nom du bailleur est obligatoire.");
     }
 }
