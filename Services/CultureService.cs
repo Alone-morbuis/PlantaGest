@@ -8,11 +8,19 @@ public class CultureService : ICultureService
 {
     private readonly ICultureRepository _repo;
     private readonly IParcelleRepository _parcelleRepo;
+    private readonly IDepenseRepository _depenseRepo;
+    private readonly IRecolteRepository _recolteRepo;
 
-    public CultureService(ICultureRepository repo, IParcelleRepository parcelleRepo)
+    public CultureService(
+        ICultureRepository repo,
+        IParcelleRepository parcelleRepo,
+        IDepenseRepository depenseRepo,
+        IRecolteRepository recolteRepo)
     {
         _repo = repo;
         _parcelleRepo = parcelleRepo;
+        _depenseRepo = depenseRepo;
+        _recolteRepo = recolteRepo;
     }
 
     public Culture Ajouter(Culture culture)
@@ -35,9 +43,10 @@ public class CultureService : ICultureService
     {
         ObtenirParId(id);
 
-        // RG6 (à compléter quand les modules Dépenses et Récoltes seront intégrés) :
-        // refuser la suppression si la culture a des dépenses ou des récoltes,
-        // en levant SuppressionImpossibleException.
+        // RG6 : une culture ayant des dépenses ou des récoltes ne peut pas être supprimée
+        if (_depenseRepo.ListerParCulture(id).Any() || _recolteRepo.ListerParCulture(id).Any())
+            throw new SuppressionImpossibleException(
+                "Cette culture a des dépenses ou des récoltes : passez-la plutôt au statut Abandonnée.");
 
         _repo.Supprimer(id);
     }

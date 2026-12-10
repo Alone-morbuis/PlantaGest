@@ -4,20 +4,17 @@ namespace PlantaGest.Views;
 
 public class ParcelleView
 {
-    public int AfficherMenu()
-    {
-        Console.WriteLine();
-        Console.WriteLine("=== PARCELLES ===");
-        Console.WriteLine("1. Ajouter une parcelle");
-        Console.WriteLine("2. Lister les parcelles");
-        Console.WriteLine("3. Modifier une parcelle");
-        Console.WriteLine("4. Supprimer une parcelle");
-        Console.WriteLine("5. Rechercher par nom ou localisation");
-        Console.WriteLine("6. Filtrer par statut (propre / louée)");
-        Console.WriteLine("7. Surface disponible d'une parcelle");
-        Console.WriteLine("0. Retour");
-        return ConsoleHelper.LireChoix(7);
-    }
+    public int AfficherMenu() =>
+        ConsoleUi.Menu("Parcelles",
+        [
+            "Ajouter une parcelle",
+            "Lister les parcelles",
+            "Modifier une parcelle",
+            "Supprimer une parcelle",
+            "Rechercher par nom ou localisation",
+            "Filtrer par statut (propre / louée)",
+            "Surface disponible d'une parcelle",
+        ]);
 
     /// <summary>Saisie d'une parcelle. Si <paramref name="existant"/> est fourni, Entrée garde la valeur actuelle.</summary>
     public Parcelle SaisirParcelle(List<Bailleur> bailleurs, Parcelle? existant = null)
@@ -29,7 +26,7 @@ public class ParcelleView
             Localisation = ConsoleHelper.LireTexte("Localisation", existant?.Localisation, obligatoire: false)
         };
 
-        Console.WriteLine("Statut : 1. Propre   2. Louée");
+        ConsoleUi.Info("Statut : 1. Propre   2. Louée");
         int? statutActuel = existant is null ? null : (existant.EstLouee() ? 2 : 1);
         int choix = ConsoleHelper.LireEntierDans("Statut", 1, 2, statutActuel);
         parcelle.Statut = choix == 2 ? StatutParcelle.Louee : StatutParcelle.Propre;
@@ -51,7 +48,7 @@ public class ParcelleView
 
     public StatutParcelle LireStatutFiltre()
     {
-        Console.WriteLine("Statut : 1. Propre   2. Louée");
+        ConsoleUi.Info("Statut : 1. Propre   2. Louée");
         return ConsoleHelper.LireEntierDans("Statut", 1, 2) == 2 ? StatutParcelle.Louee : StatutParcelle.Propre;
     }
 
@@ -63,36 +60,58 @@ public class ParcelleView
         Console.WriteLine();
         if (parcelles.Count == 0)
         {
-            Console.WriteLine("Aucune parcelle.");
+            ConsoleUi.Avertissement("Aucune parcelle enregistrée.");
             return;
         }
 
-        Console.WriteLine($"{"Id",-5}{"Nom",-20}{"Surface (ha)",-14}{"Localisation",-20}{"Statut",-8}{"Loyer",-10}");
-        Console.WriteLine(new string('-', 77));
-        foreach (var p in parcelles)
-        {
-            string statut = p.EstLouee() ? "Louée" : "Propre";
-            Console.WriteLine($"{p.Id,-5}{p.Nom,-20}{p.SuperficieHa,-14}{p.Localisation,-20}{statut,-8}{p.CoutLocation,-10}");
-        }
+        ConsoleUi.TitreSection($"Liste des parcelles ({parcelles.Count})");
+
+        var couleurs = new Dictionary<(int, int), ConsoleColor>();
+        for (int i = 0; i < parcelles.Count; i++)
+            couleurs[(i, 4)] = parcelles[i].EstLouee() ? ConsoleUi.Accent : ConsoleUi.Primaire;
+
+        ConsoleUi.Tableau(
+            ["Id", "Nom", "Surface (ha)", "Localisation", "Statut", "Loyer (FCFA)"],
+            parcelles.Select(p => new[]
+            {
+                p.Id.ToString(),
+                p.Nom,
+                p.SuperficieHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                string.IsNullOrEmpty(p.Localisation) ? "—" : p.Localisation,
+                p.EstLouee() ? "Louée" : "Propre",
+                p.CoutLocation > 0 ? p.CoutLocation.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) : "—"
+            }).ToList(),
+            couleurs,
+            droite: [true, false, true, false, false, true]);
     }
 
     public void AfficherSurfaceDisponible(Parcelle parcelle, double disponible)
     {
         Console.WriteLine();
-        Console.WriteLine($"Parcelle « {parcelle.Nom} » : {disponible} ha disponibles sur {parcelle.SuperficieHa} ha.");
+        ConsoleUi.Panneau($"Surface — {parcelle.Nom}",
+            ("Superficie totale", $"{parcelle.SuperficieHa:0.##} ha"),
+            ("Surface occupée", $"{parcelle.SuperficieHa - disponible:0.##} ha"),
+            ("Surface disponible", $"{disponible:0.##} ha"));
     }
 
     private static void AfficherBailleurs(List<Bailleur> bailleurs)
     {
         if (bailleurs.Count == 0)
         {
-            Console.WriteLine("Aucun bailleur enregistré : ajoutez-en un dans le module Bailleurs.");
+            ConsoleUi.Avertissement("Aucun bailleur enregistré : ajoutez-en un dans le module Bailleurs.");
             return;
         }
 
-        Console.WriteLine("Bailleurs disponibles :");
-        foreach (var b in bailleurs)
-            Console.WriteLine($"  {b.Id} - {b.Nom}");
+        ConsoleUi.TitreSection("Bailleurs disponibles");
+        ConsoleUi.Tableau(
+            ["Id", "Nom", "Téléphone"],
+            bailleurs.Select(b => new[]
+            {
+                b.Id.ToString(),
+                b.Nom,
+                string.IsNullOrEmpty(b.Telephone) ? "—" : b.Telephone
+            }).ToList(),
+            droite: [true, false, false]);
     }
 
     public void AfficherSucces(string message) => ConsoleHelper.AfficherSucces(message);
