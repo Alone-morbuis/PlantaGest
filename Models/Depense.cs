@@ -1,25 +1,11 @@
 namespace PlantaGest.Models;
 
-public enum CategorieDepense
-{
-    Semence,
-    Sarclage,
-    Traitement,
-    Engrais,
-    MainOeuvre,
-    Transport,
-    Autre
-}
-
-/// <summary>
-/// Représente une dépense effectuée pour une culture.
-/// </summary>
-public class Depense
+public class Depense : IEntite
 {
     public int Id { get; set; }
     public int CultureId { get; set; }
-    public CategorieDepense Categorie { get; set; }
-    public string Description { get; set; } = "";
+    public CategorieDepense Categorie { get; set; } = CategorieDepense.Autre;
+    public string Description { get; set; } = string.Empty;
     public decimal Montant { get; set; }
-    public DateTime Date { get; set; }
+    public DateTime Date { get; set; } = DateTime.Now;
 }

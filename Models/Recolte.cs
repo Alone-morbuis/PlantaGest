@@ -1,12 +1,9 @@
 namespace PlantaGest.Models;
 
-/// <summary>
-/// Représente une récolte effectuée sur une culture.
-/// </summary>
-public class Recolte
+public class Recolte : IEntite
 {
     public int Id { get; set; }
     public int CultureId { get; set; }
-    public DateTime Date { get; set; }
+    public DateTime Date { get; set; } = DateTime.Now;
     public double QuantiteKg { get; set; }
 }

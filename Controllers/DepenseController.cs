@@ -1,70 +1,80 @@
+using PlantaGest.Exceptions;
 using PlantaGest.Models;
 using PlantaGest.Services;
 using PlantaGest.Views;
 
 namespace PlantaGest.Controllers;
 
-/// <summary>
-/// Gère les interactions console pour les dépenses.
-/// </summary>
-public sealed class DepenseController
+public class DepenseController
 {
-    private readonly ConsoleView _view;
-    private readonly IDepenseService _depenses;
+    private readonly IDepenseService _service;
+    private readonly ICultureService _cultureService;
+    private readonly DepenseView _view;
 
-    public DepenseController(ConsoleView view, IDepenseService depenses)
+    public DepenseController(IDepenseService service, ICultureService cultureService, DepenseView view)
     {
+        _service = service;
+        _cultureService = cultureService;
         _view = view;
-        _depenses = depenses;
     }
 
-    public void Executer()
+    public void Demarrer()
     {
-        _view.Titre("Dépenses");
-        _view.Ligne("1. Ajouter  2. Lister  3. Total culture  4. Rechercher  5. Totaux par catégorie  6. Supprimer");
-
-        switch (_view.LireEntier("Choix : "))
+        int choix;
+        do
         {
-            case 1:
-                var saisieCategorie = _view.LireTexte("Catégorie (Semence, Engrais, etc.) : ");
-                var categorie = Enum.TryParse<CategorieDepense>(saisieCategorie, true, out var parsed)
-                    ? parsed
-                    : CategorieDepense.Autre;
-
-                _depenses.Ajouter(new Depense
+            choix = _view.AfficherMenu();
+            try
+            {
+                switch (choix)
                 {
-                    CultureId = _view.LireEntier("Id culture : "),
-                    Categorie = categorie,
-                    Description = _view.LireTexte("Description : "),
-                    Montant = _view.LireDecimal("Montant : "),
-                    Date = DateTime.Now
-                });
-                break;
+                    case 1: Ajouter(); break;
+                    case 2: _view.AfficherListe(_service.Lister()); break;
+                    case 3: Supprimer(); break;
+                    case 4: _view.AfficherListe(_service.ListerParCulture(_view.LireIdCulture())); break;
+                    case 5: _view.AfficherListe(_service.ListerParCategorie(_view.LireCategorie())); break;
+                    case 6: RechercherParPeriode(); break;
+                    case 7: AfficherTotaux(); break;
+                }
+            }
+            catch (PlantaGestException ex)
+            {
+                _view.AfficherErreur(ex.Message);
+            }
 
-            case 2:
-                foreach (var d in _depenses.ObtenirToutes())
-                    _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
-                break;
+            if (choix != 0) _view.Pause();
+        } while (choix != 0);
+    }
 
-            case 3:
-                var id = _view.LireEntier("Id culture : ");
-                _view.Ligne($"Total : {_depenses.TotalCulture(id):C}");
-                break;
+    private void Ajouter()
+    {
+        var saisie = _view.SaisirDepense(_cultureService.Lister());
+        var cree = _service.Ajouter(saisie);
+        _view.AfficherSucces($"Dépense enregistrée (Id {cree.Id}).");
+    }
 
-            case 4:
-                var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
-                foreach (var d in _depenses.Rechercher(cultureId == 0 ? null : cultureId))
-                    _view.Ligne($"#{d.Id} Culture {d.CultureId} - {d.Categorie} - {d.Montant:C}");
-                break;
+    private void Supprimer()
+    {
+        _view.AfficherListe(_service.Lister());
+        int id = _view.LireId();
+        var existante = _service.ObtenirParId(id);
 
-            case 5:
-                foreach (var total in _depenses.TotauxParCategorie())
-                    _view.Ligne($"{total.Key} : {total.Value:C}");
-                break;
+        if (!_view.ConfirmerSuppression(existante)) return;
 
-            case 6:
-                _depenses.Supprimer(_view.LireEntier("Id dépense : "));
-                break;
-        }
+        _service.Supprimer(id);
+        _view.AfficherSucces("Dépense supprimée.");
+    }
+
+    private void RechercherParPeriode()
+    {
+        var (debut, fin) = _view.LirePeriode();
+        _view.AfficherListe(_service.ListerParPeriode(debut, fin));
+    }
+
+    private void AfficherTotaux()
+    {
+        int cultureId = _view.LireIdCulture();
+        _view.AfficherTotalCulture(cultureId, _service.TotalParCulture(cultureId));
+        _view.AfficherTotauxParCategorie(_service.TotalParCategorie());
     }
 }

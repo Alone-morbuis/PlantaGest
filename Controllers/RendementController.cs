@@ -1,48 +1,63 @@
+using PlantaGest.Exceptions;
+using PlantaGest.Models;
 using PlantaGest.Services;
 using PlantaGest.Views;
 
 namespace PlantaGest.Controllers;
 
-/// <summary>
-/// Gère les interactions console pour les rendements.
-/// </summary>
-public sealed class RendementController
+public class RendementController
 {
-    private readonly ConsoleView _view;
-    private readonly IRendementService _rendements;
+    private readonly IRendementService _service;
+    private readonly ICultureService _cultureService;
+    private readonly IParcelleService _parcelleService;
+    private readonly RendementView _view;
 
-    public RendementController(ConsoleView view, IRendementService rendements)
+    public RendementController(IRendementService service, ICultureService cultureService, IParcelleService parcelleService, RendementView view)
     {
+        _service = service;
+        _cultureService = cultureService;
+        _parcelleService = parcelleService;
         _view = view;
-        _rendements = rendements;
     }
 
-    public void Executer()
+    public void Demarrer()
     {
-        _view.Titre("Rendements");
-        _view.Ligne("1. Culture  2. Parcelle  3. Types  4. Classement cultures");
-
-        switch (_view.LireEntier("Choix : "))
+        int choix;
+        do
         {
-            case 1:
-                var cid = _view.LireEntier("Id culture : ");
-                _view.Ligne($"Rendement : {_rendements.RendementCulture(cid):0.##} kg/ha");
-                break;
+            choix = _view.AfficherMenu();
+            try
+            {
+                switch (choix)
+                {
+                    case 1: RendementCulture(); break;
+                    case 2: RendementParcelle(); break;
+                    case 3: _view.AfficherRendements("Rendement moyen par type de culture", _service.RendementMoyenParType()); break;
+                    case 4: _view.AfficherRendements("Classement des cultures par rendement", _service.ClassementCultures()); break;
+                    case 5: _view.AfficherRendements("Classement des parcelles par rendement", _service.ClassementParcelles()); break;
+                    case 6: _view.AfficherRendements("Rendement par année", _service.RendementParAnnee()); break;
+                }
+            }
+            catch (PlantaGestException ex)
+            {
+                _view.AfficherErreur(ex.Message);
+            }
 
-            case 2:
-                var pid = _view.LireEntier("Id parcelle : ");
-                _view.Ligne($"Rendement : {_rendements.RendementParcelle(pid):0.##} kg/ha");
-                break;
+            if (choix != 0) _view.Pause();
+        } while (choix != 0);
+    }
 
-            case 3:
-                foreach (var item in _rendements.RendementMoyenParType())
-                    _view.Ligne($"{item.Key} : {item.Value:0.##} kg/ha");
-                break;
+    private void RendementCulture()
+    {
+        int id = _view.LireIdCulture(_cultureService.Lister());
+        var rendement = _service.CalculerPourCulture(id);
+        _view.AfficherRendements($"Rendement de la culture « {rendement.Libelle} »", new List<Rendement> { rendement });
+    }
 
-            case 4:
-                foreach (var item in _rendements.ClassementCultures())
-                    _view.Ligne($"{item.Culture.Nom} : {item.Rendement:0.##} kg/ha");
-                break;
-        }
+    private void RendementParcelle()
+    {
+        int id = _view.LireIdParcelle(_parcelleService.Lister());
+        var rendement = _service.CalculerPourParcelle(id);
+        _view.AfficherRendements($"Rendement de la parcelle « {rendement.Libelle} »", new List<Rendement> { rendement });
     }
 }
