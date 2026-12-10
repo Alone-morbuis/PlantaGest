@@ -4,39 +4,31 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-public class AgriculteurService : IAgriculteurService
+/// <summary>
+/// Gère les règles métier liées au profil unique de l'agriculteur.
+/// </summary>
+public sealed class AgriculteurService : IAgriculteurService
 {
-    private readonly IAgriculteurRepository _repo;
+    private readonly IRepository<Agriculteur> _repository;
 
-    public AgriculteurService(IAgriculteurRepository repo) => _repo = repo;
+    public AgriculteurService(IRepository<Agriculteur> repository) => _repository = repository;
 
     public Agriculteur Creer(Agriculteur agriculteur)
     {
-        if (_repo.ListerTous().Any())
-            throw new AgriculteurDejaExistantException();
+        // RG8 : un seul profil d'agriculteur existe dans le système
+        if (_repository.GetAll().Count > 0)
+            throw new AgriculteurDejaExistantException("Un seul profil d'agriculteur est autorisé.");
 
-        Valider(agriculteur);
         agriculteur.DateInscription = DateTime.Now;
-        _repo.Ajouter(agriculteur);
-        return agriculteur;
+        return _repository.Add(agriculteur);
     }
 
-    public Agriculteur? ObtenirProfil() => _repo.ListerTous().FirstOrDefault();
+    public Agriculteur Obtenir() => _repository.GetAll().FirstOrDefault()
+        ?? throw new CasEntiteIntrouvableException("Aucun profil d'agriculteur n'a été créé.");
 
-    public Agriculteur Modifier(Agriculteur modifications)
+    public Agriculteur Modifier(Agriculteur agriculteur)
     {
-        var existant = ObtenirProfil() ?? throw new EntiteIntrouvableException("Agriculteur", 0);
-        Valider(modifications);
-
-        modifications.Id = existant.Id;
-        modifications.DateInscription = existant.DateInscription;
-        _repo.Modifier(modifications);
-        return modifications;
-    }
-
-    private static void Valider(Agriculteur a)
-    {
-        if (string.IsNullOrWhiteSpace(a.Nom))
-            throw new PlantaGestException("Le nom est obligatoire.");
+        if (_repository.Update(agriculteur)) return agriculteur;
+        throw new CasEntiteIntrouvableException("Profil d'agriculteur introuvable.");
     }
 }

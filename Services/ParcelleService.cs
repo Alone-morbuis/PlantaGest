@@ -4,109 +4,90 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-public class ParcelleService : IParcelleService
+/// <summary>
+/// Gère les règles métier et les opérations sur les parcelles.
+/// </summary>
+public sealed class ParcelleService : IParcelleService
 {
-    private readonly IParcelleRepository _repo;
-    private readonly IBailleurRepository _bailleurRepo;
-    private readonly ICultureRepository _cultureRepo;
-    private readonly IAgriculteurRepository _agriculteurRepo;
+    private readonly IRepository<Parcelle> _repository;
+    private readonly IRepository<Culture> _cultures;
+    private readonly IRepository<Bailleur> _bailleurs;
 
-    public ParcelleService(
-        IParcelleRepository repo,
-        IBailleurRepository bailleurRepo,
-        ICultureRepository cultureRepo,
-        IAgriculteurRepository agriculteurRepo)
+    public ParcelleService(IRepository<Parcelle> repository, IRepository<Culture> cultures, IRepository<Bailleur> bailleurs)
     {
-        _repo = repo;
-        _bailleurRepo = bailleurRepo;
-        _cultureRepo = cultureRepo;
-        _agriculteurRepo = agriculteurRepo;
+        _repository = repository;
+        _cultures = cultures;
+        _bailleurs = bailleurs;
     }
 
     public Parcelle Ajouter(Parcelle parcelle)
     {
-        var profil = _agriculteurRepo.ListerTous().FirstOrDefault()
-            ?? throw new PlantaGestException("Créez d'abord le profil de l'exploitant.");
+        if (parcelle.SuperficieHa <= 0)
+            throw new SuperficieInvalideException("La superficie doit être strictement positive.");
 
-        parcelle.AgriculteurId = profil.Id;
-        Valider(parcelle);
-        _repo.Ajouter(parcelle);
-        return parcelle;
+        // RG1 : une parcelle louée doit avoir un bailleur et un coût positif
+        if (parcelle.Statut == StatutParcelle.Louee)
+        {
+            if (parcelle.BailleurId is null)
+                throw new BailleurRequisException("Une parcelle louée doit avoir un bailleur.");
+            if (_bailleurs.GetById(parcelle.BailleurId.Value) is null)
+                throw new CasEntiteIntrouvableException("Bailleur introuvable.");
+            if (parcelle.CoutLocation <= 0)
+                throw new MontantInvalideException("Le coût de location doit être strictement positif.");
+        }
+        else
+        {
+            parcelle.BailleurId = null;
+        }
+
+        return _repository.Add(parcelle);
     }
+
+    public IReadOnlyList<Parcelle> ObtenirToutes() => _repository.GetAll();
+
+    public IReadOnlyList<Parcelle> Rechercher(string texte) => _repository.GetAll()
+        .Where(p => p.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)
+            || p.Localisation.Contains(texte, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    public IReadOnlyList<Parcelle> Filtrer(StatutParcelle statut) =>
+        _repository.GetAll().Where(p => p.Statut == statut).ToList();
 
     public Parcelle Modifier(Parcelle parcelle)
     {
-        var existante = ObtenirParId(parcelle.Id);
-        parcelle.AgriculteurId = existante.AgriculteurId;
-        Valider(parcelle);
+        if (parcelle.SuperficieHa <= 0)
+            throw new SuperficieInvalideException("La superficie doit être strictement positive.");
 
-        // RG2 : la nouvelle superficie doit couvrir les cultures en cours
-        double occupee = SurfaceOccupee(parcelle.Id);
-        if (parcelle.SuperficieHa < occupee)
-            throw new SuperficieInvalideException(
-                $"La superficie ne peut pas être inférieure à la surface déjà occupée ({occupee} ha).");
+        if (parcelle.Statut == StatutParcelle.Louee && (parcelle.BailleurId is null || parcelle.CoutLocation <= 0))
+            throw new BailleurRequisException("Une parcelle louée requiert un bailleur et un coût positif.");
 
-        _repo.Modifier(parcelle);
+        if (_cultures.GetAll().Where(c => c.ParcelleId == parcelle.Id && c.Statut == StatutCulture.EnCours).Sum(c => c.SuperficieOccupeeHa) > parcelle.SuperficieHa)
+            throw new SuperficieInvalideException("Les cultures dépassent la nouvelle superficie de la parcelle.");
+
+        if (!_repository.Update(parcelle))
+            throw new CasEntiteIntrouvableException("Parcelle introuvable.");
+
         return parcelle;
     }
 
     public void Supprimer(int id)
     {
-        ObtenirParId(id);
+        if (_repository.GetById(id) is null)
+            throw new CasEntiteIntrouvableException("Parcelle introuvable.");
 
-        // RG7
-        if (_cultureRepo.ListerParParcelle(id).Any())
-            throw new SuppressionImpossibleException("Cette parcelle contient encore des cultures.");
+        // RG7 : une parcelle ne peut être supprimée que si elle n'a aucune culture
+        if (_cultures.GetAll().Any(c => c.ParcelleId == id))
+            throw new SuppressionImpossibleException("La parcelle possède encore des cultures.");
 
-        _repo.Supprimer(id);
+        _repository.Delete(id);
     }
 
-    public Parcelle ObtenirParId(int id) =>
-        _repo.TrouverParId(id) ?? throw new EntiteIntrouvableException("Parcelle", id);
-
-    public List<Parcelle> Lister() => _repo.ListerTous();
-
-    public List<Parcelle> Rechercher(string mot) => _repo.RechercherParNomOuLocalisation(mot);
-
-    public List<Parcelle> ListerParStatut(StatutParcelle statut) => _repo.ListerParStatut(statut);
-
-    public double SurfaceDisponible(int parcelleId)
+    public double SurfaceDisponible(int id)
     {
-        var parcelle = ObtenirParId(parcelleId);
-        return Math.Round(parcelle.SuperficieHa - SurfaceOccupee(parcelleId), 2);
-    }
-
-    // ---- méthodes privées ----
-
-    private double SurfaceOccupee(int parcelleId) =>
-        _cultureRepo.ListerParParcelle(parcelleId)
-                    .Where(c => c.Statut == StatutCulture.EnCours)
-                    .Sum(c => c.SuperficieOccupeeHa);
-
-    private void Valider(Parcelle p)
-    {
-        if (string.IsNullOrWhiteSpace(p.Nom))
-            throw new PlantaGestException("Le nom de la parcelle est obligatoire.");
-
-        if (p.SuperficieHa <= 0)
-            throw new SuperficieInvalideException();
-
-        if (p.Statut == StatutParcelle.Louee)
-        {
-            // RG1
-            if (p.BailleurId is null)
-                throw new BailleurRequisException();
-
-            if (_bailleurRepo.TrouverParId(p.BailleurId.Value) is null)
-                throw new EntiteIntrouvableException("Bailleur", p.BailleurId.Value);
-
-            if (p.CoutLocation <= 0)
-                throw new MontantInvalideException("Le coût de location doit être strictement positif.");
-        }
-        else
-        {
-            p.BailleurId = null;
-            p.CoutLocation = 0;
-        }
+        var parcelle = _repository.GetById(id) ?? throw new CasEntiteIntrouvableException("Parcelle introuvable.");
+        var occupee = _cultures.GetAll()
+            .Where(c => c.ParcelleId == id && c.Statut == StatutCulture.EnCours)
+            .Sum(c => c.SuperficieOccupeeHa);
+        return Math.Max(0, parcelle.SuperficieHa - occupee);
     }
 }

@@ -2,16 +2,16 @@ using PlantaGest.Models;
 
 namespace PlantaGest.Services;
 
+/// <summary>
+/// Contrat des opérations métier liées aux parcelles.
+/// </summary>
 public interface IParcelleService
 {
     Parcelle Ajouter(Parcelle parcelle);
+    IReadOnlyList<Parcelle> ObtenirToutes();
+    IReadOnlyList<Parcelle> Rechercher(string texte);
+    IReadOnlyList<Parcelle> Filtrer(StatutParcelle statut);
     Parcelle Modifier(Parcelle parcelle);
     void Supprimer(int id);
-    Parcelle ObtenirParId(int id);
-    List<Parcelle> Lister();
-    List<Parcelle> Rechercher(string mot);
-    List<Parcelle> ListerParStatut(StatutParcelle statut);
-
-    /// <summary>Superficie de la parcelle moins la surface occupée par les cultures en cours.</summary>
-    double SurfaceDisponible(int parcelleId);
+    double SurfaceDisponible(int id);
 }

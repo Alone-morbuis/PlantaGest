@@ -1,13 +1,14 @@
 namespace PlantaGest.Models;
 
-public class Agriculteur : IEntite
+/// <summary>
+/// Représente le profil de l'exploitant agricole.
+/// </summary>
+public class Agriculteur
 {
     public int Id { get; set; }
-    public string Nom { get; set; } = string.Empty;
-    public string Prenom { get; set; } = string.Empty;
-    public string Telephone { get; set; } = string.Empty;
-    public string Localite { get; set; } = string.Empty;
-    public DateTime DateInscription { get; set; } = DateTime.Now;
-
-    public string NomComplet() => $"{Prenom} {Nom}".Trim();
+    public string Nom { get; set; } = "";
+    public string Prenom { get; set; } = "";
+    public string Telephone { get; set; } = "";
+    public string Localite { get; set; } = "";
+    public DateTime DateInscription { get; set; }
 }
