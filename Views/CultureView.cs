@@ -4,21 +4,18 @@ namespace PlantaGest.Views;
 
 public class CultureView
 {
-    public int AfficherMenu()
-    {
-        Console.WriteLine();
-        Console.WriteLine("=== CULTURES ===");
-        Console.WriteLine("1. Ajouter une culture (semis)");
-        Console.WriteLine("2. Lister les cultures");
-        Console.WriteLine("3. Modifier une culture");
-        Console.WriteLine("4. Supprimer une culture");
-        Console.WriteLine("5. Rechercher par nom");
-        Console.WriteLine("6. Lister les cultures d'une parcelle");
-        Console.WriteLine("7. Date de récolte prévue d'une culture");
-        Console.WriteLine("8. Cultures prêtes à récolter (7 jours)");
-        Console.WriteLine("0. Retour");
-        return ConsoleHelper.LireChoix(8);
-    }
+    public int AfficherMenu() =>
+        ConsoleUi.Menu("Cultures",
+        [
+            "Ajouter une culture (semis)",
+            "Lister les cultures",
+            "Modifier une culture",
+            "Supprimer une culture",
+            "Rechercher par nom",
+            "Lister les cultures d'une parcelle",
+            "Date de récolte prévue d'une culture",
+            "Cultures prêtes à récolter (7 jours)",
+        ]);
 
     /// <summary>
     /// Saisie d'une culture. À la modification (<paramref name="existant"/> fourni),
@@ -39,7 +36,7 @@ public class CultureView
 
         if (existant is not null)
         {
-            Console.WriteLine("Statut : 1. En cours   2. Récoltée   3. Abandonnée");
+            ConsoleUi.Info("Statut : 1. En cours   2. Récoltée   3. Abandonnée");
             int actuel = existant.Statut switch
             {
                 StatutCulture.EnCours => 1,
@@ -72,48 +69,76 @@ public class CultureView
         Console.WriteLine();
         if (cultures.Count == 0)
         {
-            Console.WriteLine("Aucune culture.");
+            ConsoleUi.Avertissement("Aucune culture enregistrée.");
             return;
         }
 
-        Console.WriteLine($"{"Id",-5}{"Parcelle",-10}{"Culture",-16}{"Surface",-10}{"Semis",-13}{"Récolte",-13}{"Statut",-12}");
-        Console.WriteLine(new string('-', 79));
-        foreach (var c in cultures)
-        {
-            Console.WriteLine(
-                $"{c.Id,-5}{c.ParcelleId,-10}{c.Nom,-16}{c.SuperficieOccupeeHa,-10}" +
-                $"{ConsoleHelper.FormaterDate(c.DateSemis),-13}{ConsoleHelper.FormaterDate(c.DateRecoltePrevue()),-13}{LibelleStatut(c.Statut),-12}");
-        }
+        ConsoleUi.TitreSection($"Liste des cultures ({cultures.Count})");
+
+        var couleurs = new Dictionary<(int, int), ConsoleColor>();
+        for (int i = 0; i < cultures.Count; i++)
+            couleurs[(i, 6)] = cultures[i].Statut switch
+            {
+                StatutCulture.Recoltee => ConsoleUi.Primaire,
+                StatutCulture.Abandonnee => ConsoleUi.Erreur,
+                _ => ConsoleUi.Accent
+            };
+
+        ConsoleUi.Tableau(
+            ["Id", "Parcelle", "Culture", "Surface (ha)", "Semis", "Récolte prévue", "Statut"],
+            cultures.Select(c => new[]
+            {
+                c.Id.ToString(),
+                c.ParcelleId.ToString(),
+                c.Nom,
+                c.SuperficieOccupeeHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                ConsoleHelper.FormaterDate(c.DateSemis),
+                ConsoleHelper.FormaterDate(c.DateRecoltePrevue()),
+                LibelleStatut(c.Statut)
+            }).ToList(),
+            couleurs,
+            droite: [true, true, false, true, false, false, false]);
     }
 
     public void AfficherDateRecolte(Culture culture)
     {
         Console.WriteLine();
-        Console.WriteLine(
+        ConsoleUi.Info(
             $"Culture « {culture.Nom} » : semée le {ConsoleHelper.FormaterDate(culture.DateSemis)}, " +
-            $"cycle de {culture.CycleJours} jours, récolte prévue le {ConsoleHelper.FormaterDate(culture.DateRecoltePrevue())}.");
+            $"cycle de {culture.CycleJours} jours → récolte prévue le " +
+            $"{ConsoleHelper.FormaterDate(culture.DateRecoltePrevue())}.");
     }
 
     public void AfficherPretes(List<Culture> cultures)
     {
         Console.WriteLine();
-        Console.WriteLine(cultures.Count == 0
-            ? "Aucune culture à récolter dans les 7 prochains jours."
-            : "Cultures prêtes à récolter dans les 7 prochains jours (ou en retard) :");
-        if (cultures.Count > 0) AfficherListe(cultures);
+        if (cultures.Count == 0)
+            ConsoleUi.Succes("Aucune culture à récolter dans les 7 prochains jours.");
+        else
+        {
+            ConsoleUi.TitreSection("Prêtes à récolter (7 jours ou en retard)");
+            AfficherListe(cultures);
+        }
     }
 
     private static void AfficherParcellesDisponibles(List<Parcelle> parcelles)
     {
         if (parcelles.Count == 0)
         {
-            Console.WriteLine("Aucune parcelle enregistrée : ajoutez-en une dans le module Parcelles.");
+            ConsoleUi.Avertissement("Aucune parcelle enregistrée : ajoutez-en une dans le module Parcelles.");
             return;
         }
 
-        Console.WriteLine("Parcelles :");
-        foreach (var p in parcelles)
-            Console.WriteLine($"  {p.Id} - {p.Nom} ({p.SuperficieHa} ha)");
+        ConsoleUi.TitreSection("Parcelles");
+        ConsoleUi.Tableau(
+            ["Id", "Nom", "Surface (ha)"],
+            parcelles.Select(p => new[]
+            {
+                p.Id.ToString(),
+                p.Nom,
+                p.SuperficieHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
+            droite: [true, false, true]);
     }
 
     private static string LibelleStatut(StatutCulture s) => s switch

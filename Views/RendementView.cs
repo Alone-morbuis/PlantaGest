@@ -4,56 +4,78 @@ namespace PlantaGest.Views;
 
 public class RendementView
 {
-    public int AfficherMenu()
-    {
-        Console.WriteLine();
-        Console.WriteLine("=== RENDEMENT (kg/ha) ===");
-        Console.WriteLine("1. Rendement d'une culture");
-        Console.WriteLine("2. Rendement d'une parcelle");
-        Console.WriteLine("3. Rendement moyen par type de culture");
-        Console.WriteLine("4. Classement des cultures");
-        Console.WriteLine("5. Classement des parcelles");
-        Console.WriteLine("6. Rendement par année");
-        Console.WriteLine("0. Retour");
-        return ConsoleHelper.LireChoix(6);
-    }
+    public int AfficherMenu() =>
+        ConsoleUi.Menu("Rendement (kg/ha)",
+        [
+            "Rendement d'une culture",
+            "Rendement d'une parcelle",
+            "Rendement moyen par type de culture",
+            "Classement des cultures",
+            "Classement des parcelles",
+            "Rendement par année",
+        ]);
 
     public int LireIdCulture(List<Culture> cultures)
     {
-        Console.WriteLine("Cultures :");
-        foreach (var c in cultures)
-            Console.WriteLine($"  {c.Id} - {c.Nom} (parcelle {c.ParcelleId}, {c.SuperficieOccupeeHa} ha)");
+        ConsoleUi.TitreSection("Cultures");
+        ConsoleUi.Tableau(
+            ["Id", "Culture", "Parcelle", "Surface (ha)"],
+            cultures.Select(c => new[]
+            {
+                c.Id.ToString(),
+                c.Nom,
+                c.ParcelleId.ToString(),
+                c.SuperficieOccupeeHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
+            droite: [true, false, true, true]);
         return ConsoleHelper.LireEntier("Id de la culture");
     }
 
     public int LireIdParcelle(List<Parcelle> parcelles)
     {
-        Console.WriteLine("Parcelles :");
-        foreach (var p in parcelles)
-            Console.WriteLine($"  {p.Id} - {p.Nom} ({p.SuperficieHa} ha)");
+        ConsoleUi.TitreSection("Parcelles");
+        ConsoleUi.Tableau(
+            ["Id", "Nom", "Surface (ha)"],
+            parcelles.Select(p => new[]
+            {
+                p.Id.ToString(),
+                p.Nom,
+                p.SuperficieHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
+            droite: [true, false, true]);
         return ConsoleHelper.LireEntier("Id de la parcelle");
     }
 
     public void AfficherRendements(string titre, List<Rendement> rendements)
     {
         Console.WriteLine();
-        Console.WriteLine(titre);
-
         if (rendements.Count == 0)
         {
-            Console.WriteLine("Aucune donnée à afficher.");
+            ConsoleUi.Avertissement("Aucune donnée à afficher.");
             return;
         }
 
-        Console.WriteLine($"{"#",-4}{"Libellé",-22}{"Récolté (kg)",-15}{"Surface (ha)",-14}{"Rendement (kg/ha)",-18}");
-        Console.WriteLine(new string('-', 73));
+        ConsoleUi.TitreSection(titre);
+
+        var couleurs = new Dictionary<(int, int), ConsoleColor>();
         for (int i = 0; i < rendements.Count; i++)
-        {
-            var r = rendements[i];
-            Console.WriteLine($"{i + 1,-4}{r.Libelle,-22}{r.TotalRecolteKg,-15:F2}{r.SurfaceHa,-14:F2}{r.RendementKgHa,-18:F2}");
-        }
+            couleurs[(i, 4)] = ConsoleUi.Primaire;   // colonne rendement en vert
+
+        ConsoleUi.Tableau(
+            ["#", "Libellé", "Récolté (kg)", "Surface (ha)", "Rendement (kg/ha)"],
+            rendements.Select((r, i) => new[]
+            {
+                (i + 1).ToString(),
+                r.Libelle,
+                r.TotalRecolteKg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                r.SurfaceHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
+                r.RendementKgHa.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
+            couleurs,
+            droite: [true, false, true, true, true]);
     }
 
     public void AfficherErreur(string message) => ConsoleHelper.AfficherErreur(message);
+    public void AfficherSucces(string message) => ConsoleHelper.AfficherSucces(message);
     public void Pause() => ConsoleHelper.Pause();
 }

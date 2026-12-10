@@ -4,18 +4,15 @@ namespace PlantaGest.Views;
 
 public class RecolteView
 {
-    public int AfficherMenu()
-    {
-        Console.WriteLine();
-        Console.WriteLine("=== RÉCOLTES ===");
-        Console.WriteLine("1. Enregistrer une récolte");
-        Console.WriteLine("2. Lister les récoltes");
-        Console.WriteLine("3. Supprimer une récolte");
-        Console.WriteLine("4. Rechercher par culture");
-        Console.WriteLine("5. Rechercher par période");
-        Console.WriteLine("0. Retour");
-        return ConsoleHelper.LireChoix(5);
-    }
+    public int AfficherMenu() =>
+        ConsoleUi.Menu("Récoltes",
+        [
+            "Enregistrer une récolte",
+            "Lister les récoltes",
+            "Supprimer une récolte",
+            "Rechercher par culture",
+            "Rechercher par période",
+        ]);
 
     public Recolte SaisirRecolte(List<Culture> cultures)
     {
@@ -53,29 +50,51 @@ public class RecolteView
         Console.WriteLine();
         if (recoltes.Count == 0)
         {
-            Console.WriteLine("Aucune récolte.");
+            ConsoleUi.Avertissement("Aucune récolte enregistrée.");
             return;
         }
 
-        Console.WriteLine($"{"Id",-5}{"Culture",-9}{"Date",-13}{"Quantité (kg)",-15}");
-        Console.WriteLine(new string('-', 42));
-        foreach (var r in recoltes)
-            Console.WriteLine($"{r.Id,-5}{r.CultureId,-9}{ConsoleHelper.FormaterDate(r.Date),-13}{r.QuantiteKg,-15}");
+        ConsoleUi.TitreSection($"Liste des récoltes ({recoltes.Count})");
 
-        Console.WriteLine($"Total : {recoltes.Sum(r => r.QuantiteKg)} kg");
+        var couleurs = new Dictionary<(int, int), ConsoleColor>();
+        for (int i = 0; i < recoltes.Count; i++)
+            couleurs[(i, 3)] = ConsoleUi.Primaire;
+
+        ConsoleUi.Tableau(
+            ["Id", "Culture", "Date", "Quantité (kg)"],
+            recoltes.Select(r => new[]
+            {
+                r.Id.ToString(),
+                r.CultureId.ToString(),
+                ConsoleHelper.FormaterDate(r.Date),
+                r.QuantiteKg.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)
+            }).ToList(),
+            couleurs,
+            droite: [true, true, false, true]);
+
+        Console.ForegroundColor = ConsoleUi.Accent;
+        Console.WriteLine($"  Total : {recoltes.Sum(r => r.QuantiteKg):0.##} kg");
+        Console.ResetColor();
     }
 
     private static void AfficherCultures(List<Culture> cultures)
     {
         if (cultures.Count == 0)
         {
-            Console.WriteLine("Aucune culture enregistrée : ajoutez-en une dans le module Cultures.");
+            ConsoleUi.Avertissement("Aucune culture enregistrée : ajoutez-en une dans le module Cultures.");
             return;
         }
 
-        Console.WriteLine("Cultures :");
-        foreach (var c in cultures)
-            Console.WriteLine($"  {c.Id} - {c.Nom} (semée le {ConsoleHelper.FormaterDate(c.DateSemis)})");
+        ConsoleUi.TitreSection("Cultures");
+        ConsoleUi.Tableau(
+            ["Id", "Culture", "Semis"],
+            cultures.Select(c => new[]
+            {
+                c.Id.ToString(),
+                c.Nom,
+                ConsoleHelper.FormaterDate(c.DateSemis)
+            }).ToList(),
+            droite: [true, false, false]);
     }
 
     public void AfficherSucces(string message) => ConsoleHelper.AfficherSucces(message);

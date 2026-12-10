@@ -4,20 +4,17 @@ namespace PlantaGest.Views;
 
 public class DepenseView
 {
-    public int AfficherMenu()
-    {
-        Console.WriteLine();
-        Console.WriteLine("=== DÉPENSES ===");
-        Console.WriteLine("1. Enregistrer une dépense");
-        Console.WriteLine("2. Lister les dépenses");
-        Console.WriteLine("3. Supprimer une dépense");
-        Console.WriteLine("4. Rechercher par culture");
-        Console.WriteLine("5. Rechercher par catégorie");
-        Console.WriteLine("6. Rechercher par période");
-        Console.WriteLine("7. Totaux (par culture et par catégorie)");
-        Console.WriteLine("0. Retour");
-        return ConsoleHelper.LireChoix(7);
-    }
+    public int AfficherMenu() =>
+        ConsoleUi.Menu("Dépenses",
+        [
+            "Enregistrer une dépense",
+            "Lister les dépenses",
+            "Supprimer une dépense",
+            "Rechercher par culture",
+            "Rechercher par catégorie",
+            "Rechercher par période",
+            "Totaux (par culture et par catégorie)",
+        ]);
 
     public Depense SaisirDepense(List<Culture> cultures)
     {
@@ -35,9 +32,9 @@ public class DepenseView
     public CategorieDepense LireCategorie()
     {
         var valeurs = Enum.GetValues<CategorieDepense>();
-        Console.WriteLine("Catégories :");
+        ConsoleUi.Info("Catégories :");
         for (int i = 0; i < valeurs.Length; i++)
-            Console.WriteLine($"  {i + 1} - {valeurs[i]}");
+            Console.WriteLine($"  {i + 1}. {valeurs[i]}");
 
         int choix = ConsoleHelper.LireEntierDans("Catégorie", 1, valeurs.Length);
         return valeurs[choix - 1];
@@ -68,42 +65,82 @@ public class DepenseView
         Console.WriteLine();
         if (depenses.Count == 0)
         {
-            Console.WriteLine("Aucune dépense.");
+            ConsoleUi.Avertissement("Aucune dépense enregistrée.");
             return;
         }
 
-        Console.WriteLine($"{"Id",-5}{"Culture",-9}{"Catégorie",-13}{"Description",-24}{"Montant",-12}{"Date",-12}");
-        Console.WriteLine(new string('-', 75));
-        foreach (var d in depenses)
-            Console.WriteLine($"{d.Id,-5}{d.CultureId,-9}{d.Categorie,-13}{d.Description,-24}{d.Montant,-12}{ConsoleHelper.FormaterDate(d.Date),-12}");
+        ConsoleUi.TitreSection($"Liste des dépenses ({depenses.Count})");
+
+        var couleurs = new Dictionary<(int, int), ConsoleColor>();
+        for (int i = 0; i < depenses.Count; i++)
+            couleurs[(i, 4)] = ConsoleUi.Accent;
+
+        ConsoleUi.Tableau(
+            ["Id", "Culture", "Catégorie", "Description", "Montant (FCFA)", "Date"],
+            depenses.Select(d => new[]
+            {
+                d.Id.ToString(),
+                d.CultureId.ToString(),
+                d.Categorie.ToString(),
+                string.IsNullOrEmpty(d.Description) ? "—" : d.Description,
+                d.Montant.ToString("N0", System.Globalization.CultureInfo.InvariantCulture),
+                ConsoleHelper.FormaterDate(d.Date)
+            }).ToList(),
+            couleurs,
+            droite: [true, true, false, false, true, false]);
     }
 
     public void AfficherTotalCulture(int cultureId, decimal total)
     {
         Console.WriteLine();
-        Console.WriteLine($"Total des dépenses de la culture {cultureId} : {total} FCFA");
+        Console.ForegroundColor = ConsoleUi.Accent;
+        Console.WriteLine($"Total des dépenses de la culture {cultureId} : {total:N0} FCFA");
+        Console.ResetColor();
     }
 
     public void AfficherTotauxParCategorie(Dictionary<CategorieDepense, decimal> totaux)
     {
         Console.WriteLine();
-        Console.WriteLine("Total des dépenses par catégorie :");
-        foreach (var (categorie, montant) in totaux.OrderByDescending(t => t.Value))
-            Console.WriteLine($"  {categorie,-13}{montant} FCFA");
-        Console.WriteLine($"  {"TOTAL",-13}{totaux.Values.Sum()} FCFA");
+        if (totaux.Count == 0)
+        {
+            ConsoleUi.Avertissement("Aucune dépense à totaliser.");
+            return;
+        }
+
+        ConsoleUi.TitreSection("Dépenses par catégorie");
+        ConsoleUi.Tableau(
+            ["Catégorie", "Montant (FCFA)"],
+            totaux.OrderByDescending(t => t.Value)
+                  .Select(t => new[]
+                  {
+                      t.Key.ToString(),
+                      t.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+                  }).ToList(),
+            droite: [false, true]);
+
+        Console.ForegroundColor = ConsoleUi.Accent;
+        Console.WriteLine($"  TOTAL : {totaux.Values.Sum():N0} FCFA");
+        Console.ResetColor();
     }
 
     private static void AfficherCultures(List<Culture> cultures)
     {
         if (cultures.Count == 0)
         {
-            Console.WriteLine("Aucune culture enregistrée : ajoutez-en une dans le module Cultures.");
+            ConsoleUi.Avertissement("Aucune culture enregistrée : ajoutez-en une dans le module Cultures.");
             return;
         }
 
-        Console.WriteLine("Cultures :");
-        foreach (var c in cultures)
-            Console.WriteLine($"  {c.Id} - {c.Nom} (parcelle {c.ParcelleId})");
+        ConsoleUi.TitreSection("Cultures");
+        ConsoleUi.Tableau(
+            ["Id", "Culture", "Parcelle"],
+            cultures.Select(c => new[]
+            {
+                c.Id.ToString(),
+                c.Nom,
+                c.ParcelleId.ToString()
+            }).ToList(),
+            droite: [true, false, true]);
     }
 
     public void AfficherSucces(string message) => ConsoleHelper.AfficherSucces(message);
