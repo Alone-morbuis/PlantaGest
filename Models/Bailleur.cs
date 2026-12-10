@@ -1,11 +1,8 @@
 namespace PlantaGest.Models;
 
-/// <summary>
-/// Représente un bailleur qui loue des parcelles à l'exploitant.
-/// </summary>
-public class Bailleur
+public class Bailleur : IEntite
 {
     public int Id { get; set; }
-    public string Nom { get; set; } = "";
-    public string Telephone { get; set; } = "";
+    public string Nom { get; set; } = string.Empty;
+    public string Telephone { get; set; } = string.Empty;
 }

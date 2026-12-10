@@ -4,53 +4,53 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-/// <summary>
-/// Gère les règles métier et les calculs liés aux dépenses.
-/// </summary>
-public sealed class DepenseService : IDepenseService
+public class DepenseService : IDepenseService
 {
-    private readonly IRepository<Depense> _repository;
-    private readonly IRepository<Culture> _cultures;
+    private readonly IDepenseRepository _repo;
+    private readonly ICultureRepository _cultureRepo;
 
-    public DepenseService(IRepository<Depense> repository, IRepository<Culture> cultures)
+    public DepenseService(IDepenseRepository repo, ICultureRepository cultureRepo)
     {
-        _repository = repository;
-        _cultures = cultures;
+        _repo = repo;
+        _cultureRepo = cultureRepo;
     }
 
     public Depense Ajouter(Depense depense)
     {
-        if (_cultures.GetById(depense.CultureId) is null)
-            throw new CasEntiteIntrouvableException("Culture introuvable.");
+        if (_cultureRepo.TrouverParId(depense.CultureId) is null)
+            throw new EntiteIntrouvableException("Culture", depense.CultureId);
 
         if (depense.Montant <= 0)
-            throw new MontantInvalideException("Le montant doit être strictement positif.");
+            throw new MontantInvalideException();
 
-        return _repository.Add(depense);
+        _repo.Ajouter(depense);
+        return depense;
     }
-
-    public IReadOnlyList<Depense> ObtenirToutes() => _repository.GetAll();
-
-    public IReadOnlyList<Depense> Rechercher(int? cultureId = null, CategorieDepense? categorie = null, DateTime? debut = null, DateTime? fin = null) =>
-        _repository.GetAll().Where(d => (!cultureId.HasValue || d.CultureId == cultureId.Value)
-            && (!categorie.HasValue || d.Categorie == categorie.Value)
-            && (!debut.HasValue || d.Date >= debut.Value)
-            && (!fin.HasValue || d.Date <= fin.Value)).ToList();
 
     public void Supprimer(int id)
     {
-        if (!_repository.Delete(id))
-            throw new CasEntiteIntrouvableException("Dépense introuvable.");
+        ObtenirParId(id);
+        _repo.Supprimer(id);
     }
 
-    public decimal TotalCulture(int cultureId) =>
-        _repository.GetAll().Where(d => d.CultureId == cultureId).Sum(d => d.Montant);
+    public Depense ObtenirParId(int id) =>
+        _repo.TrouverParId(id) ?? throw new EntiteIntrouvableException("Dépense", id);
 
-    public decimal TotalCategorie(CategorieDepense categorie) =>
-        _repository.GetAll().Where(d => d.Categorie == categorie).Sum(d => d.Montant);
+    public List<Depense> Lister() => _repo.ListerTous();
 
-    public IReadOnlyDictionary<CategorieDepense, decimal> TotauxParCategorie() =>
-        _repository.GetAll()
-            .GroupBy(d => d.Categorie)
-            .ToDictionary(g => g.Key, g => g.Sum(d => d.Montant));
+    public List<Depense> ListerParCulture(int cultureId) => _repo.ListerParCulture(cultureId);
+
+    public List<Depense> ListerParCategorie(CategorieDepense categorie) =>
+        _repo.ListerParCategorie(categorie);
+
+    public List<Depense> ListerParPeriode(DateTime debut, DateTime fin) =>
+        _repo.ListerParPeriode(debut, fin);
+
+    public decimal TotalParCulture(int cultureId) =>
+        _repo.ListerParCulture(cultureId).Sum(d => d.Montant);
+
+    public Dictionary<CategorieDepense, decimal> TotalParCategorie() =>
+        _repo.ListerTous()
+             .GroupBy(d => d.Categorie)
+             .ToDictionary(g => g.Key, g => g.Sum(d => d.Montant));
 }

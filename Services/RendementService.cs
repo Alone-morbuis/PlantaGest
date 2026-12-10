@@ -4,67 +4,103 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-/// <summary>
-/// Calcule les rendements (kg/ha) par culture, parcelle, type et année.
-/// </summary>
-public sealed class RendementService : IRendementService
+public class RendementService : IRendementService
 {
-    private readonly IRepository<Culture> _cultures;
-    private readonly IRepository<Parcelle> _parcelles;
-    private readonly IRepository<Recolte> _recoltes;
+    private readonly ICultureRepository _cultureRepo;
+    private readonly IParcelleRepository _parcelleRepo;
+    private readonly IRecolteRepository _recolteRepo;
 
-    public RendementService(IRepository<Culture> cultures, IRepository<Parcelle> parcelles, IRepository<Recolte> recoltes)
+    public RendementService(ICultureRepository cultureRepo, IParcelleRepository parcelleRepo, IRecolteRepository recolteRepo)
     {
-        _cultures = cultures;
-        _parcelles = parcelles;
-        _recoltes = recoltes;
+        _cultureRepo = cultureRepo;
+        _parcelleRepo = parcelleRepo;
+        _recolteRepo = recolteRepo;
     }
 
-    public double RendementCulture(int cultureId)
+    public Rendement CalculerPourCulture(int cultureId)
     {
-        var culture = _cultures.GetById(cultureId) ?? throw new CasEntiteIntrouvableException("Culture introuvable.");
-        var total = _recoltes.GetAll().Where(r => r.CultureId == cultureId).Sum(r => r.QuantiteKg);
-        return culture.SuperficieOccupeeHa <= 0 ? 0 : total / culture.SuperficieOccupeeHa;
+        var culture = _cultureRepo.TrouverParId(cultureId)
+            ?? throw new EntiteIntrouvableException("Culture", cultureId);
+        return RendementDeCulture(culture);
     }
 
-    public double RendementParcelle(int parcelleId)
+    public Rendement CalculerPourParcelle(int parcelleId)
     {
-        if (_parcelles.GetById(parcelleId) is null) throw new CasEntiteIntrouvableException("Parcelle introuvable.");
-        var cultures = _cultures.GetAll().Where(c => c.ParcelleId == parcelleId).ToList();
-        var superficie = cultures.Sum(c => c.SuperficieOccupeeHa);
-        var ids = cultures.Select(c => c.Id).ToHashSet();
-        var total = _recoltes.GetAll().Where(r => ids.Contains(r.CultureId)).Sum(r => r.QuantiteKg);
-        return superficie <= 0 ? 0 : total / superficie;
+        var parcelle = _parcelleRepo.TrouverParId(parcelleId)
+            ?? throw new EntiteIntrouvableException("Parcelle", parcelleId);
+        return RendementDeParcelle(parcelle);
     }
 
-    public IReadOnlyDictionary<string, double> RendementMoyenParType()
-    {
-        return _cultures.GetAll().GroupBy(c => c.Nom, StringComparer.OrdinalIgnoreCase).ToDictionary(
-            g => g.Key,
-            g =>
+    public List<Rendement> RendementMoyenParType() =>
+        _cultureRepo.ListerTous()
+            .GroupBy(c => c.Nom, StringComparer.OrdinalIgnoreCase)
+            .Select(g => Construire(
+                PorteeRendement.TypeCulture,
+                g.Key,
+                g.Sum(c => TotalRecolte(c.Id)),
+                g.Sum(c => c.SuperficieOccupeeHa)))
+            .OrderByDescending(r => r.RendementKgHa)
+            .ToList();
+
+    public List<Rendement> ClassementCultures() =>
+        _cultureRepo.ListerTous()
+            .Select(RendementDeCulture)
+            .OrderByDescending(r => r.RendementKgHa)
+            .ToList();
+
+    public List<Rendement> ClassementParcelles() =>
+        _parcelleRepo.ListerTous()
+            .Select(RendementDeParcelle)
+            .OrderByDescending(r => r.RendementKgHa)
+            .ToList();
+
+    public List<Rendement> RendementParAnnee() =>
+        _recolteRepo.ListerTous()
+            .GroupBy(r => r.Date.Year)
+            .Select(g =>
             {
-                var ids = g.Select(c => c.Id).ToHashSet();
-                var superficie = g.Sum(c => c.SuperficieOccupeeHa);
-                var total = _recoltes.GetAll().Where(r => ids.Contains(r.CultureId)).Sum(r => r.QuantiteKg);
-                return superficie <= 0 ? 0 : total / superficie;
-            }, StringComparer.OrdinalIgnoreCase);
+                double total = g.Sum(r => r.QuantiteKg);
+                double surface = g.Select(r => r.CultureId)
+                                  .Distinct()
+                                  .Sum(id => _cultureRepo.TrouverParId(id)?.SuperficieOccupeeHa ?? 0);
+                return Construire(PorteeRendement.Annee, g.Key.ToString(), total, surface);
+            })
+            .OrderBy(r => r.Libelle)
+            .ToList();
+
+    // ---- méthodes privées ----
+
+    private double TotalRecolte(int cultureId) =>
+        _recolteRepo.ListerParCulture(cultureId).Sum(r => r.QuantiteKg);
+
+    private Rendement RendementDeCulture(Culture c)
+    {
+        var r = Construire(PorteeRendement.Culture, c.Nom, TotalRecolte(c.Id), c.SuperficieOccupeeHa);
+        r.CultureId = c.Id;
+        return r;
     }
 
-    public IReadOnlyList<(Culture Culture, double Rendement)> ClassementCultures() => _cultures.GetAll()
-        .Select(c => (Culture: c, Rendement: RendementCulture(c.Id)))
-        .OrderByDescending(x => x.Rendement).ToList();
+    private Rendement RendementDeParcelle(Parcelle p)
+    {
+        var cultures = _cultureRepo.ListerParParcelle(p.Id);
+        double surface = cultures.Sum(c => c.SuperficieOccupeeHa);
+        double total = cultures.Sum(c => TotalRecolte(c.Id));
 
-    public IReadOnlyList<(Parcelle Parcelle, double Rendement)> ClassementParcelles() => _parcelles.GetAll()
-        .Select(p => (Parcelle: p, Rendement: RendementParcelle(p.Id)))
-        .OrderByDescending(x => x.Rendement).ToList();
+        var r = Construire(PorteeRendement.Parcelle, p.Nom, total, surface);
+        r.ParcelleId = p.Id;
+        return r;
+    }
 
-    public IReadOnlyDictionary<int, double> RendementParAnnee() => _recoltes.GetAll()
-        .GroupBy(r => r.Date.Year)
-        .ToDictionary(g => g.Key, g =>
+    private static Rendement Construire(PorteeRendement portee, string libelle, double totalKg, double surfaceHa)
+    {
+        var r = new Rendement
         {
-            var ids = g.Select(r => r.CultureId).Distinct().ToHashSet();
-            var superficie = _cultures.GetAll().Where(c => ids.Contains(c.Id)).Sum(c => c.SuperficieOccupeeHa);
-            var total = g.Sum(r => r.QuantiteKg);
-            return superficie <= 0 ? 0 : total / superficie;
-        });
+            Portee = portee,
+            Libelle = libelle,
+            TotalRecolteKg = Math.Round(totalKg, 2),
+            SurfaceHa = Math.Round(surfaceHa, 2)
+        };
+        r.Calculer();
+        return r;
+    }
 }

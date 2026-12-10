@@ -1,66 +1,71 @@
+using PlantaGest.Exceptions;
 using PlantaGest.Models;
 using PlantaGest.Services;
 using PlantaGest.Views;
 
 namespace PlantaGest.Controllers;
 
-/// <summary>
-/// Gère les interactions console pour les récoltes.
-/// </summary>
-public sealed class RecolteController
+public class RecolteController
 {
-    private readonly ConsoleView _view;
-    private readonly IRecolteService _recoltes;
-    private readonly ICultureService _cultures;
+    private readonly IRecolteService _service;
+    private readonly ICultureService _cultureService;
+    private readonly RecolteView _view;
 
-    public RecolteController(ConsoleView view, IRecolteService recoltes, ICultureService cultures)
+    public RecolteController(IRecolteService service, ICultureService cultureService, RecolteView view)
     {
+        _service = service;
+        _cultureService = cultureService;
         _view = view;
-        _recoltes = recoltes;
-        _cultures = cultures;
     }
 
-    public void Executer()
+    public void Demarrer()
     {
-        _view.Titre("Récoltes");
-        _view.Ligne("1. Ajouter  2. Lister  3. Rechercher  4. Supprimer");
-
-        var nomsCultures = _cultures.ObtenirToutes().ToDictionary(c => c.Id, c => c.Nom);
-
-        switch (_view.LireEntier("Choix : "))
+        int choix;
+        do
         {
-            case 1:
-                foreach (var c in _cultures.ObtenirToutes())
-                    _view.Ligne($"  #{c.Id} {c.Nom}");
-
-                _recoltes.Ajouter(new Recolte
+            choix = _view.AfficherMenu();
+            try
+            {
+                switch (choix)
                 {
-                    CultureId = _view.LireEntier("Id culture : "),
-                    Date = _view.LireDate("Date récolte : "),
-                    QuantiteKg = _view.LireDouble("Quantité kg : ")
-                });
-                break;
-
-            case 2:
-                foreach (var r in _recoltes.ObtenirToutes())
-                {
-                    var nomC = nomsCultures.GetValueOrDefault(r.CultureId, $"Culture #{r.CultureId}");
-                    _view.Ligne($"#{r.Id} {nomC} - {r.QuantiteKg} kg - {r.Date:d}");
+                    case 1: Ajouter(); break;
+                    case 2: _view.AfficherListe(_service.Lister()); break;
+                    case 3: Supprimer(); break;
+                    case 4: _view.AfficherListe(_service.ListerParCulture(_view.LireIdCulture())); break;
+                    case 5: RechercherParPeriode(); break;
                 }
-                break;
+            }
+            catch (PlantaGestException ex)
+            {
+                _view.AfficherErreur(ex.Message);
+            }
 
-            case 3:
-                var cultureId = _view.LireEntier("Id culture (0 pour toutes) : ");
-                foreach (var r in _recoltes.Rechercher(cultureId == 0 ? null : cultureId))
-                {
-                    var nomC = nomsCultures.GetValueOrDefault(r.CultureId, $"Culture #{r.CultureId}");
-                    _view.Ligne($"#{r.Id} {nomC} - {r.QuantiteKg} kg - {r.Date:d}");
-                }
-                break;
+            if (choix != 0) _view.Pause();
+        } while (choix != 0);
+    }
 
-            case 4:
-                _recoltes.Supprimer(_view.LireEntier("Id récolte : "));
-                break;
-        }
+    private void Ajouter()
+    {
+        var saisie = _view.SaisirRecolte(_cultureService.Lister());
+        var cree = _service.Ajouter(saisie);
+        _view.AfficherSucces($"Récolte enregistrée (Id {cree.Id}).");
+    }
+
+    private void Supprimer()
+    {
+        _view.AfficherListe(_service.Lister());
+        int id = _view.LireId();
+        var existante = _service.ObtenirParId(id);
+
+        if (!_view.ConfirmerSuppression(existante)) return;
+
+        _service.Supprimer(id);
+        _view.AfficherSucces("Récolte supprimée.");
+    }
+
+    private void RechercherParPeriode()
+    {
+        var (debut, fin) = _view.LirePeriode();
+        _view.AfficherListe(_service.ListerParPeriode(debut, fin));
     }
 }

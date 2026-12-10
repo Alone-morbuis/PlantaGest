@@ -4,31 +4,39 @@ using PlantaGest.Repositories;
 
 namespace PlantaGest.Services;
 
-/// <summary>
-/// Gère les règles métier liées au profil unique de l'agriculteur.
-/// </summary>
-public sealed class AgriculteurService : IAgriculteurService
+public class AgriculteurService : IAgriculteurService
 {
-    private readonly IRepository<Agriculteur> _repository;
+    private readonly IAgriculteurRepository _repo;
 
-    public AgriculteurService(IRepository<Agriculteur> repository) => _repository = repository;
+    public AgriculteurService(IAgriculteurRepository repo) => _repo = repo;
 
     public Agriculteur Creer(Agriculteur agriculteur)
     {
-        // RG8 : un seul profil d'agriculteur existe dans le système
-        if (_repository.GetAll().Count > 0)
-            throw new AgriculteurDejaExistantException("Un seul profil d'agriculteur est autorisé.");
+        if (_repo.ListerTous().Any())
+            throw new AgriculteurDejaExistantException();
 
+        Valider(agriculteur);
         agriculteur.DateInscription = DateTime.Now;
-        return _repository.Add(agriculteur);
+        _repo.Ajouter(agriculteur);
+        return agriculteur;
     }
 
-    public Agriculteur Obtenir() => _repository.GetAll().FirstOrDefault()
-        ?? throw new CasEntiteIntrouvableException("Aucun profil d'agriculteur n'a été créé.");
+    public Agriculteur? ObtenirProfil() => _repo.ListerTous().FirstOrDefault();
 
-    public Agriculteur Modifier(Agriculteur agriculteur)
+    public Agriculteur Modifier(Agriculteur modifications)
     {
-        if (_repository.Update(agriculteur)) return agriculteur;
-        throw new CasEntiteIntrouvableException("Profil d'agriculteur introuvable.");
+        var existant = ObtenirProfil() ?? throw new EntiteIntrouvableException("Agriculteur", 0);
+        Valider(modifications);
+
+        modifications.Id = existant.Id;
+        modifications.DateInscription = existant.DateInscription;
+        _repo.Modifier(modifications);
+        return modifications;
+    }
+
+    private static void Valider(Agriculteur a)
+    {
+        if (string.IsNullOrWhiteSpace(a.Nom))
+            throw new PlantaGestException("Le nom est obligatoire.");
     }
 }
