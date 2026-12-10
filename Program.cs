@@ -1,6 +1,3 @@
-// FICHIER D'EXEMPLE pour tester TOUS les modules (console + API) en local.
-// Ne remplace pas le Program.cs du chef : copie ce contenu dans une branche de test
-// ou reprends seulement les lignes d'enregistrement (AddSingleton) et de MapXxxEndpoints.
 
 using System.Text;
 using System.Text.Json.Serialization;
@@ -14,9 +11,12 @@ using PlantaGest.Views;
 Console.OutputEncoding = Encoding.UTF8;
 
 var builder = WebApplication.CreateBuilder(args);
+
 builder.Logging.ClearProviders();
+
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    o.SerializerOptions.Converters.Add(
+        new JsonStringEnumConverter()));
 
 // Repositories
 builder.Services.AddSingleton<IAgriculteurRepository, AgriculteurRepository>();
@@ -57,6 +57,7 @@ var app = builder.Build();
 
 DataSeeder.Initialiser(app.Services);
 
+// API REST
 app.MapParcelleEndpoints();
 app.MapCultureEndpoints();
 app.MapDepenseEndpoints();
@@ -64,42 +65,91 @@ app.MapRecolteEndpoints();
 app.MapRendementEndpoints();
 
 await app.StartAsync();
-Console.WriteLine($"API disponible sur : {string.Join(", ", app.Urls)}");
-Console.WriteLine("Données de démonstration chargées.");
 
-var agriculteurController = app.Services.GetRequiredService<AgriculteurController>();
-var bailleurController = app.Services.GetRequiredService<BailleurController>();
-var parcelleController = app.Services.GetRequiredService<ParcelleController>();
-var cultureController = app.Services.GetRequiredService<CultureController>();
-var depenseController = app.Services.GetRequiredService<DepenseController>();
-var recolteController = app.Services.GetRequiredService<RecolteController>();
-var rendementController = app.Services.GetRequiredService<RendementController>();
+Console.Title = "PlantaGest — Gestion agricole";
+
+ConsoleUi.Banniere();
+
+ConsoleUi.Info(
+    $"API disponible sur : {string.Join(", ", app.Urls)}");
+
+ConsoleUi.Succes("Données de démonstration chargées.");
+
+// Récupération des contrôleurs utilisés par le menu console.
+var agriculteurController =
+    app.Services.GetRequiredService<AgriculteurController>();
+
+var bailleurController =
+    app.Services.GetRequiredService<BailleurController>();
+
+var parcelleController =
+    app.Services.GetRequiredService<ParcelleController>();
+
+var cultureController =
+    app.Services.GetRequiredService<CultureController>();
+
+var depenseController =
+    app.Services.GetRequiredService<DepenseController>();
+
+var recolteController =
+    app.Services.GetRequiredService<RecolteController>();
+
+var rendementController =
+    app.Services.GetRequiredService<RendementController>();
 
 int choix;
+
 do
 {
-    Console.WriteLine();
-    Console.WriteLine("===== PLANTAGEST =====");
-    Console.WriteLine("1. Profil de l'exploitant");
-    Console.WriteLine("2. Bailleurs");
-    Console.WriteLine("3. Parcelles");
-    Console.WriteLine("4. Cultures");
-    Console.WriteLine("5. Dépenses");
-    Console.WriteLine("6. Récoltes");
-    Console.WriteLine("7. Rendements");
-    Console.WriteLine("0. Quitter");
-    choix = ConsoleHelper.LireChoix(7);
+    choix = ConsoleUi.Menu(
+        "PLANTAGEST",
+        [
+            "Profil de l'exploitant",
+            "Bailleurs",
+            "Parcelles",
+            "Cultures",
+            "Dépenses",
+            "Récoltes",
+            "Rendements",
+        ],
+        "Quitter");
 
     switch (choix)
     {
-        case 1: agriculteurController.Demarrer(); break;
-        case 2: bailleurController.Demarrer(); break;
-        case 3: parcelleController.Demarrer(); break;
-        case 4: cultureController.Demarrer(); break;
-        case 5: depenseController.Demarrer(); break;
-        case 6: recolteController.Demarrer(); break;
-        case 7: rendementController.Demarrer(); break;
+        case 1:
+            agriculteurController.Demarrer();
+            break;
+
+        case 2:
+            bailleurController.Demarrer();
+            break;
+
+        case 3:
+            parcelleController.Demarrer();
+            break;
+
+        case 4:
+            cultureController.Demarrer();
+            break;
+
+        case 5:
+            depenseController.Demarrer();
+            break;
+
+        case 6:
+            recolteController.Demarrer();
+            break;
+
+        case 7:
+            rendementController.Demarrer();
+            break;
+
+        case 0:
+            ConsoleUi.Info(
+                "Merci d'avoir utilisé PlantaGest. À bientôt !");
+            break;
     }
+
 } while (choix != 0);
 
 await app.StopAsync();
