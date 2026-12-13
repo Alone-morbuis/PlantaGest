@@ -18,6 +18,10 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(
         new JsonStringEnumConverter()));
 
+// Swagger : documentation et test interactif de l'API (http://localhost:PORT/swagger)
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
 // Repositories
 builder.Services.AddSingleton<IAgriculteurRepository, AgriculteurRepository>();
 builder.Services.AddSingleton<IBailleurRepository, BailleurRepository>();
@@ -57,7 +61,13 @@ var app = builder.Build();
 
 DataSeeder.Initialiser(app.Services);
 
+// Swagger
+app.UseSwagger();
+app.UseSwaggerUI();
+
 // API REST
+app.MapAgriculteurEndpoints();
+app.MapBailleurEndpoints();
 app.MapParcelleEndpoints();
 app.MapCultureEndpoints();
 app.MapDepenseEndpoints();
@@ -72,6 +82,9 @@ ConsoleUi.Banniere();
 
 ConsoleUi.Info(
     $"API disponible sur : {string.Join(", ", app.Urls)}");
+
+ConsoleUi.Info(
+    $"Swagger : {string.Join(", ", app.Urls.Select(u => u + "/swagger"))}");
 
 ConsoleUi.Succes("Données de démonstration chargées.");
 
