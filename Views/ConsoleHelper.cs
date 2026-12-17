@@ -155,7 +155,7 @@ public static class ConsoleHelper
     {
         while (true)
         {
-            string affichage = defaut.HasValue
+            string? affichage = defaut.HasValue
                 ? defaut.Value is DateTime d
                     ? d.ToString(FormatDate)
                     : Convert.ToString(
