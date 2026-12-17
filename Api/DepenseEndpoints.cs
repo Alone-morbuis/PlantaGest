@@ -1,4 +1,3 @@
-using PlantaGest.Exceptions;
 using PlantaGest.Models;
 using PlantaGest.Services;
 
@@ -8,39 +7,49 @@ public static class DepenseEndpoints
 {
     public static void MapDepenseEndpoints(this IEndpointRouteBuilder app)
     {
-        // GET /api/depenses
-        // GET /api/depenses?culture=1&categorie=Semence
-        app.MapGet("/api/depenses", (IDepenseService service, int? culture, string? categorie) =>
-        {
-            List<Depense> depenses = culture is null ? service.Lister() : service.ListerParCulture(culture.Value);
+        var g = app.MapGroup("/api/depenses").WithTags("Dépenses");
 
-            if (!string.IsNullOrWhiteSpace(categorie))
+        g.MapGet("/", (IDepenseService s, int? culture, string? categorie) =>
+            ApiHelper.Executer(() =>
             {
-                if (!Enum.TryParse<CategorieDepense>(categorie, ignoreCase: true, out var cat))
-                    return Results.BadRequest(new { erreur = "Catégorie invalide." });
+                List<Depense> depenses = culture is null ? s.Lister() : s.ListerParCulture(culture.Value);
 
-                depenses = depenses.Where(d => d.Categorie == cat).ToList();
-            }
+                if (!string.IsNullOrWhiteSpace(categorie))
+                {
+                    if (!Enum.TryParse<CategorieDepense>(categorie, ignoreCase: true, out var cat))
+                        return Results.BadRequest(new { erreur = "Catégorie invalide." });
 
-            return Results.Ok(depenses);
-        });
+                    depenses = depenses.Where(d => d.Categorie == cat).ToList();
+                }
 
-        // POST /api/depenses   (corps JSON : cultureId, categorie, description, montant, date)
-        app.MapPost("/api/depenses", (Depense depense, IDepenseService service) =>
-        {
-            try
+                return Results.Ok(depenses);
+            }))
+         .WithSummary("Lister les dépenses (filtres : culture, categorie)");
+
+        g.MapGet("/totaux", (IDepenseService s, int? culture) =>
+            culture is null
+                ? Results.Ok(s.TotalParCategorie())
+                : Results.Ok(new { cultureId = culture.Value, total = s.TotalParCulture(culture.Value) }))
+         .WithSummary("Totaux : par catégorie, ou total d'une culture (?culture=1)");
+
+        g.MapGet("/{id:int}", (int id, IDepenseService s) =>
+            ApiHelper.Executer(() => Results.Ok(s.ObtenirParId(id))))
+         .WithSummary("Consulter une dépense");
+
+        g.MapPost("/", (Depense depense, IDepenseService s) =>
+            ApiHelper.Executer(() =>
             {
-                var cree = service.Ajouter(depense);
+                var cree = s.Ajouter(depense);
                 return Results.Created($"/api/depenses/{cree.Id}", cree);
-            }
-            catch (EntiteIntrouvableException ex)
+            }))
+         .WithSummary("Ajouter une dépense");
+
+        g.MapDelete("/{id:int}", (int id, IDepenseService s) =>
+            ApiHelper.Executer(() =>
             {
-                return Results.NotFound(new { erreur = ex.Message });
-            }
-            catch (PlantaGestException ex)
-            {
-                return Results.BadRequest(new { erreur = ex.Message });
-            }
-        });
+                s.Supprimer(id);
+                return Results.NoContent();
+            }))
+         .WithSummary("Supprimer une dépense");
     }
 }
